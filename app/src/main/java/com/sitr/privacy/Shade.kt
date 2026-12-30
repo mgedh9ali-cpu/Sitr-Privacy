@@ -1,163 +1,436 @@
 package com.sitr.privacy
 
-import android.app.*
-import android.app.usage.*
-import android.content.*
+import android.annotation.SuppressLint
+import android.app.AppOpsManager
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PixelFormat
-import android.hardware.*
-import android.os.*
-import android.view.*
+import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as LP
 import android.widget.TextView
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDateTime
+import kotlin.math.abs
 
-class Shade:Service(),SensorEventListener{
- companion object{var instance:Shade?=null;var elapsed=0L}
- private val wm by lazy{getSystemService(WindowManager::class.java)}
- private val sensors by lazy{getSystemService(SensorManager::class.java)}
- private val shade by lazy{Filter(this)}
- private val handle by lazy{TextView(this).apply{
-  text="×";textSize=25f;gravity=Gravity.CENTER;setTextColor(-1);setBackgroundColor(0xff234d86.toInt())
-  setOnClickListener{runCommand("stop")}
-  var x=0f;var y=0f;var dragged=false
-  setOnTouchListener{v,e->
-   when(e.actionMasked){
-    MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;dragged=false}
-    MotionEvent.ACTION_MOVE->if(kotlin.math.abs(e.rawX-x)+kotlin.math.abs(e.rawY-y)>8){
-     dragged=true;fp.x+=(e.rawX-x).toInt();fp.y+=(e.rawY-y).toInt()
-     x=e.rawX;y=e.rawY
-     runCatching{wm.updateViewLayout(v,fp)}
-     if(config.value.v(key("mode"))==2&&!config.value.on("lock")){
-      change(mapOf(key("x") to (x*100/shade.width).toInt().coerceIn(0,100),key("y") to (y*100/shade.height).toInt().coerceIn(0,100)))
-     }
+class Shade : Service(), SensorEventListener {
+    companion object {
+        var instance: Shade? = null
+        var elapsed = 0L
+        val elapsedFlow = MutableStateFlow(0L)
     }
-    MotionEvent.ACTION_UP->if(!dragged)v.performClick()
-   };true
-  }
- }}
- private val lp=LP(-1,-1,LP.TYPE_APPLICATION_OVERLAY,LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
- private val fp=LP(100,100,LP.TYPE_APPLICATION_OVERLAY,LP.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
- private var watching=false
- private var lastNotice=-1
- private val notifyChange=Runnable{
-  if(instance===this && status.value>=0){
-   lastNotice=status.value
-   getSystemService(NotificationManager::class.java).notify(7,notice(lastNotice));sync()
-  }
- }
- private var low=false
- private var last=0L
- private var foreground:String?=null
- private val handler=Handler(Looper.getMainLooper())
- private val tick=Runnable{refresh()}
- private val receiver=object:BroadcastReceiver(){
-  override fun onReceive(c:Context,i:Intent){
-   if(i.action==Intent.ACTION_SCREEN_OFF&&!config.value.on("resume"))runCommand("stop") else refresh()
-  }
- }
- private val permission=AppOpsManager.OnOpChangedListener{_,_->handler.post{refresh()}}
- override fun onCreate(){
-  super.onCreate()
-  startForeground(7,notice(0))
-  instance=this
-  val filter=IntentFilter().apply{
-   addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_USER_PRESENT);addAction(Intent.ACTION_SCREEN_ON)
-   addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-  }
-  if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,filter,RECEIVER_NOT_EXPORTED) else registerReceiver(receiver,filter)
-  getSystemService(AppOpsManager::class.java).startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW,packageName,permission)
- }
- override fun onStartCommand(i:Intent?,flags:Int,id:Int):Int{refresh();return START_NOT_STICKY}
- override fun onBind(i:Intent?)=null
- override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);refresh()}
- override fun onSensorChanged(e:SensorEvent){
-  val dim=e.values[0]<if(low)35f else 15f
-  if(low!=dim){low=dim;refresh()}
- }
- override fun onAccuracyChanged(s:Sensor?,a:Int){}
- private fun query():String?{
-  val now=System.currentTimeMillis()
-  val events=getSystemService(UsageStatsManager::class.java).queryEvents(if(last==0L)now-120000 else last,now)?:return null
-  val e=UsageEvents.Event()
-  while(events.hasNextEvent()){
-   events.getNextEvent(e)
-   if(e.eventType==UsageEvents.Event.ACTIVITY_RESUMED)foreground=e.packageName
-   if(e.eventType==UsageEvents.Event.ACTIVITY_PAUSED&&foreground==e.packageName)foreground=null
-  }
-  last=now
-  return foreground
- }
- fun refresh(){
-  if(instance!==this)return
-  val started=SystemClock.elapsedRealtimeNanos()
-  handler.removeCallbacks(tick)
-  try{
-   val c=config.value.visualAt(horizontal())
-   val remaining=c.v("until")*1000L-System.currentTimeMillis()
-   if(c.v("until")!=0&&remaining<=0){change(mapOf("manual" to 0,"panic" to 0,"until" to 0));return}
-   val awake=getSystemService(PowerManager::class.java).isInteractive&&!getSystemService(KeyguardManager::class.java).isDeviceLocked
-   val auto=c.on("auto")&&!c.saving()&&usage()&&c.keys.any{it.startsWith("pkg:")}
-   val manual=c.on("manual")||c.scheduled(LocalDateTime.now())
-   if(!allowed()||(!manual&&!auto)){finishShade();return}
-   val light=awake&&c.on("light")&&!c.saving()&&!c.on("panic")
-   if(light!=watching){
-    if(light)sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let{sensors.registerListener(this,it,1000000)}
-    else sensors.unregisterListener(this)
-    watching=light
-   }
-   val specific=if(awake&&auto)c["pkg:"+query()] else {last=0;foreground=null;null}
-   val level=when{
-    !awake->0
-    c.on("panic")->100
-    specific!=null->specific
-    !manual->0
-    light&&low->c.v("level")/2
-    else->c.v("level")
-   }
-   if(level>0){
-    shade.style=if(c.on("panic"))mapOf("color" to 0,"mode" to 0)else c
-    val alpha=strength(level,cap())
-    val old=lp.alpha;lp.alpha=alpha
-    if(shade.parent==null)wm.addView(shade,lp) else if(old!=alpha)wm.updateViewLayout(shade,lp)
-    if(c.on("float")&&!c.saving()){
-     val previousAlpha=fp.alpha
-     fp.width=(resources.displayMetrics.density*c.v("size")).toInt();fp.height=fp.width;fp.alpha=c.v("opacity")/100f
-     if(handle.parent==null)wm.addView(handle,fp)else if(!auto||fp.width!=handle.width||fp.alpha!=previousAlpha)wm.updateViewLayout(handle,fp)
-    }else detach(handle)
-   }else{detach(handle);detach(shade)}
-   if(status.value!=level){
-    status.value=level
-    handler.removeCallbacks(notifyChange)
-    if(lastNotice<=0||level==0||c.on("panic"))notifyChange.run() else handler.postDelayed(notifyChange,150)
-   }
-   val delay=minOf(if(auto&&awake)2500L else Long.MAX_VALUE,if(remaining>0)remaining else Long.MAX_VALUE)
-   if(delay!=Long.MAX_VALUE)handler.postDelayed(tick,delay)
-   elapsed=(SystemClock.elapsedRealtimeNanos()-started)/1000
-  }catch(e:RuntimeException){report(e);finishShade()}
- }
- private fun detach(v:View){if(v.parent!=null)runCatching{wm.removeViewImmediate(v)}}
- private fun finishShade(){
-  handler.removeCallbacks(tick);handler.removeCallbacks(notifyChange)
-  sensors.unregisterListener(this);watching=false
-  detach(handle);detach(shade)
-  status.value=-1;sync();stopSelf()
- }
- override fun onDestroy(){
-  instance=null;handler.removeCallbacksAndMessages(null)
-  sensors.unregisterListener(this);unregisterReceiver(receiver)
-  getSystemService(AppOpsManager::class.java).stopWatchingMode(permission)
-  detach(handle);detach(shade);status.value=-1;sync();super.onDestroy()
- }
- private fun notice(level:Int)=Notification.Builder(this,"control")
-  .setSmallIcon(R.drawable.shield).setOngoing(true).setOnlyAlertOnce(true)
-  .setContentTitle(if(level>0)tr("سِتر • قوة التأثير $level%","Sitr • Effect $level%")else tr("سِتر • انتظار","Sitr • Standby"))
-  .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,Main::class.java),PendingIntent.FLAG_IMMUTABLE))
-  .apply{
-   for((cmd,label) in mapOf("stop" to tr("إيقاف الكل","Stop all"),"down" to "−","up" to "+"))
-    addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,action(cmd)).build())
-  }.build()
+
+    private val wm by lazy { getSystemService(WindowManager::class.java) }
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
+    private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
+    private val shade by lazy { Filter(this) }
+
+    private val handle by lazy { createHandle() }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createHandle(): TextView = TextView(this).apply {
+            text = "×"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            contentDescription = tr("إيقاف سِتر، اسحب للتحريك", "Stop Sitr, drag to move")
+            elevation = 8f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xEE1E4B85.toInt())
+                setStroke((resources.displayMetrics.density * 1.5f).toInt().coerceAtLeast(1), 0xAA75B8FF.toInt())
+            }
+            setOnClickListener { runCommand("stop") }
+
+            var downX = 0f
+            var downY = 0f
+            var startFpX = 0
+            var startFpY = 0
+            var dragged = false
+            var pendingStyle: Config? = null
+
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX
+                        downY = e.rawY
+                        startFpX = fp.x
+                        startFpY = fp.y
+                        dragged = false
+                        pendingStyle = null
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (dragged || abs(dx) + abs(dy) > touchSlop) {
+                            dragged = true
+                            val maxX = (screenWidth() - fp.width).coerceAtLeast(0)
+                            val maxY = (screenHeight() - fp.height).coerceAtLeast(0)
+                            fp.x = (startFpX + dx.toInt()).coerceIn(0, maxX)
+                            fp.y = (startFpY + dy.toInt()).coerceIn(0, maxY)
+                            runCatching { wm.updateViewLayout(v, fp) }
+                            val c = config.value
+                            if (c.v(key("mode")) == 2 && !c.on("lock") && shade.width > 0 && shade.height > 0) {
+                                val nextX = (e.rawX * 100f / shade.width).toInt().coerceIn(0, 100)
+                                val nextY = (e.rawY * 100f / shade.height).toInt().coerceIn(0, 100)
+                                val delta = mapOf(key("x") to nextX, key("y") to nextY)
+                                pendingStyle = delta
+                                shade.style = c.visualAt(horizontal()) + mapOf("x" to nextX, "y" to nextY)
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        pendingStyle?.let { change(it); pendingStyle = null }
+                        if (!dragged) v.performClick()
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        pendingStyle?.let { change(it); pendingStyle = null }
+                    }
+                }
+                true
+            }
+        }
+
+    private val lp = LP(
+        LP.MATCH_PARENT,
+        LP.MATCH_PARENT,
+        LP.TYPE_APPLICATION_OVERLAY,
+        LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+            LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else {
+            LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            fitInsetsTypes = 0
+        }
+    }
+
+    @SuppressLint("RtlHardcoded")
+    private val fp = LP(
+        100,
+        100,
+        LP.TYPE_APPLICATION_OVERLAY,
+        LP.FLAG_NOT_FOCUSABLE,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.TOP or Gravity.LEFT
+    }
+
+    private var handlePlaced = false
+    private var watching = false
+    private var lastNoticeLevel = -1
+    private var lastNoticeMinute = -1L
+    private var low = false
+    private var lastEventTime = 0L
+    private var foreground: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = Runnable { refresh() }
+
+    private val notifyChange = Runnable {
+        if (instance === this && status.value >= 0) {
+            val remMin = currentRemainingMinutes()
+            lastNoticeLevel = status.value
+            lastNoticeMinute = remMin
+            getSystemService(NotificationManager::class.java).notify(7, notice(lastNoticeLevel))
+            sync()
+        }
+    }
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_SCREEN_OFF && !config.value.on("resume")) {
+                runCommand("stop")
+            } else {
+                refresh()
+            }
+        }
+    }
+
+    private val permission = AppOpsManager.OnOpChangedListener { _, _ -> handler.post { refresh() } }
+
+    private fun screenWidth(): Int = if (Build.VERSION.SDK_INT >= 30) {
+        wm.currentWindowMetrics.bounds.width()
+    } else {
+        resources.displayMetrics.widthPixels
+    }
+
+    private fun screenHeight(): Int = if (Build.VERSION.SDK_INT >= 30) {
+        wm.currentWindowMetrics.bounds.height()
+    } else {
+        resources.displayMetrics.heightPixels
+    }
+
+    private fun currentRemainingMinutes(): Long {
+        val rem = untilMs.value - System.currentTimeMillis()
+        return if (untilMs.value > 0L && rem > 0L) (rem + 59_999L) / 60_000L else -1L
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        startForeground(7, notice(0))
+        instance = this
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, filter)
+        getSystemService(AppOpsManager::class.java)
+            .startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, permission)
+    }
+
+    override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        refresh()
+        return START_NOT_STICKY
+    }
+
+    override fun onBind(i: Intent?) = null
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (handlePlaced) {
+            fp.x = fp.x.coerceIn(0, (screenWidth() - fp.width).coerceAtLeast(0))
+            fp.y = fp.y.coerceIn(0, (screenHeight() - fp.height).coerceAtLeast(0))
+            if (handle.parent != null) runCatching { wm.updateViewLayout(handle, fp) }
+        }
+        refresh()
+    }
+
+    override fun onSensorChanged(e: SensorEvent) {
+        val dim = e.values[0] < if (low) 35f else 15f
+        if (low != dim) {
+            low = dim
+            refresh()
+        }
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
+    private fun query(): String? {
+        val usm = getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val windowStart = if (lastEventTime == 0L) now - 600_000L else (lastEventTime - 1500L).coerceAtLeast(0L)
+        val events = usm.queryEvents(windowStart, now)
+        if (events != null) {
+            val e = UsageEvents.Event()
+            var newestTs = lastEventTime
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                if (e.timeStamp < lastEventTime) continue
+                if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                    foreground = e.packageName
+                    if (e.timeStamp > newestTs) newestTs = e.timeStamp
+                } else if (e.eventType == UsageEvents.Event.ACTIVITY_PAUSED &&
+                    e.timeStamp > lastEventTime &&
+                    foreground == e.packageName
+                ) {
+                    foreground = null
+                    if (e.timeStamp > newestTs) newestTs = e.timeStamp
+                }
+            }
+            lastEventTime = newestTs.coerceAtLeast(now)
+        }
+        if (foreground == null) {
+            val recent = runCatching {
+                usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 3_600_000L, now)
+            }.getOrNull()
+            foreground = recent
+                ?.filter { it.lastTimeUsed in (now - 3_600_000L)..now }
+                ?.maxByOrNull { it.lastTimeUsed }
+                ?.packageName
+        }
+        return foreground
+    }
+
+    fun refresh() {
+        if (instance !== this) return
+        val started = SystemClock.elapsedRealtimeNanos()
+        handler.removeCallbacks(tick)
+        try {
+            val c = config.value.visualAt(horizontal())
+            val targetUntil = untilMs.value
+            val remaining = if (targetUntil > 0L) targetUntil - System.currentTimeMillis() else 0L
+            if (targetUntil > 0L && remaining <= 0L) {
+                untilMs.value = 0L
+                change(mapOf("manual" to 0, "panic" to 0))
+                return
+            }
+            val awake = getSystemService(PowerManager::class.java).isInteractive &&
+                !getSystemService(KeyguardManager::class.java).isDeviceLocked
+            val auto = c.on("auto") && !c.saving() && usage() && c.keys.any { it.startsWith("pkg:") }
+            val manual = c.on("manual") || c.scheduled(LocalDateTime.now())
+            if (!allowed() || (!manual && !auto)) {
+                finishShade()
+                return
+            }
+            val light = awake && c.on("light") && !c.saving() && !c.on("panic")
+            if (light != watching) {
+                if (light) {
+                    sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
+                        sensors.registerListener(this, it, 1_000_000)
+                    }
+                } else {
+                    sensors.unregisterListener(this)
+                }
+                watching = light
+            }
+            val specific = if (awake && auto) {
+                c["pkg:" + query()]
+            } else {
+                lastEventTime = 0L
+                foreground = null
+                null
+            }
+            val level = when {
+                !awake -> 0
+                c.on("panic") -> 100
+                specific != null -> specific
+                !manual -> 0
+                light && low -> c.v("level") / 2
+                else -> c.v("level")
+            }
+            if (level > 0) {
+                shade.style = if (c.on("panic")) mapOf("color" to 0, "mode" to 0) else c
+                val alpha = strength(level, cap())
+                val old = lp.alpha
+                lp.alpha = alpha
+                if (shade.parent == null) wm.addView(shade, lp)
+                else if (old != alpha) wm.updateViewLayout(shade, lp)
+
+                if (c.on("float") && !c.saving()) {
+                    val prevAlpha = fp.alpha
+                    val prevWidth = fp.width
+                    val sizePx = (resources.displayMetrics.density * c.v("size")).toInt().coerceAtLeast(1)
+                    fp.width = sizePx
+                    fp.height = sizePx
+                    fp.alpha = c.v("opacity") / 100f
+                    if (!handlePlaced) {
+                        val margin = (resources.displayMetrics.density * 16f).toInt()
+                        fp.x = (screenWidth() - sizePx - margin).coerceAtLeast(0)
+                        fp.y = (screenHeight() * 0.65f).toInt().coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
+                        handlePlaced = true
+                    } else {
+                        fp.x = fp.x.coerceIn(0, (screenWidth() - sizePx).coerceAtLeast(0))
+                        fp.y = fp.y.coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
+                    }
+                    if (handle.parent == null) wm.addView(handle, fp)
+                    else if (!auto || prevWidth != sizePx || fp.alpha != prevAlpha) wm.updateViewLayout(handle, fp)
+                } else {
+                    detach(handle)
+                }
+            } else {
+                detach(handle)
+                detach(shade)
+            }
+
+            val remMin = currentRemainingMinutes()
+            if (status.value != level || lastNoticeMinute != remMin) {
+                status.value = level
+                handler.removeCallbacks(notifyChange)
+                if (lastNoticeLevel <= 0 || level == 0 || c.on("panic")) notifyChange.run()
+                else handler.postDelayed(notifyChange, 150)
+            }
+
+            val timerTick = if (remaining > 0L) minOf(remaining, 15_000L) else Long.MAX_VALUE
+            val delay = minOf(if (auto && awake) 2500L else Long.MAX_VALUE, timerTick)
+            if (delay != Long.MAX_VALUE) handler.postDelayed(tick, delay)
+
+            elapsed = (SystemClock.elapsedRealtimeNanos() - started) / 1000
+            elapsedFlow.value = elapsed
+        } catch (e: RuntimeException) {
+            report(e)
+            finishShade()
+        }
+    }
+
+    private fun detach(v: View) {
+        if (v.parent != null) runCatching { wm.removeViewImmediate(v) }
+    }
+
+    private fun finishShade() {
+        handler.removeCallbacks(tick)
+        handler.removeCallbacks(notifyChange)
+        sensors.unregisterListener(this)
+        watching = false
+        detach(handle)
+        detach(shade)
+        status.value = -1
+        sync()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        instance = null
+        handler.removeCallbacksAndMessages(null)
+        sensors.unregisterListener(this)
+        unregisterReceiver(receiver)
+        getSystemService(AppOpsManager::class.java).stopWatchingMode(permission)
+        detach(handle)
+        detach(shade)
+        status.value = -1
+        sync()
+        super.onDestroy()
+    }
+
+    private fun notice(level: Int): Notification {
+        val remMin = currentRemainingMinutes()
+        val baseTitle = if (level > 0) tr("سِتر • قوة التأثير $level%", "Sitr • Effect $level%")
+        else tr("سِتر • انتظار", "Sitr • Standby")
+        val title = if (remMin > 0L) "$baseTitle · ${remMin}m" else baseTitle
+        return Notification.Builder(this, "control")
+            .setSmallIcon(R.drawable.shield)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentTitle(title)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this, 0, Intent(this, Main::class.java), PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .apply {
+                for ((cmd, label) in listOf(
+                    "stop" to tr("إيقاف الكل", "Stop all"),
+                    "down" to "−",
+                    "up" to "+"
+                )) {
+                    addAction(
+                        Notification.Action.Builder(
+                            null as android.graphics.drawable.Icon?,
+                            label,
+                            action(cmd)
+                        ).build()
+                    )
+                }
+            }
+            .build()
+    }
 }
-
-
-

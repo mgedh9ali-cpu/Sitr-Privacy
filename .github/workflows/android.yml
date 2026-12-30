@@ -19,7 +19,23 @@ jobs:
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
-      - run: ./gradlew test lintRelease assembleDebug assembleRelease --continue
+      - run: ./gradlew testCoreDebugUnitTest testFaceDebugUnitTest lintCoreRelease lintFaceRelease assembleCoreDebug assembleFaceDebug assembleCoreRelease assembleFaceRelease --continue
+      - name: Verify APK permission boundaries
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          for apk in app/build/outputs/apk/core/*/app-core-*.apk; do
+            echo "Checking $apk"
+            perms="$("$AAPT" dump permissions "$apk")"
+            echo "$perms"
+            ! echo "$perms" | grep -qE "android\.permission\.(CAMERA|INTERNET|ACCESS_NETWORK_STATE|WAKE_LOCK)|com\.google\.android\.gms\.permission\.AD_ID"
+          done
+          for apk in app/build/outputs/apk/face/*/app-face-*.apk; do
+            echo "Checking $apk"
+            perms="$("$AAPT" dump permissions "$apk")"
+            echo "$perms"
+            echo "$perms" | grep -q "android\.permission\.CAMERA"
+            ! echo "$perms" | grep -qE "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|WAKE_LOCK)|com\.google\.android\.gms\.permission\.AD_ID"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -33,12 +33,23 @@ android {
   release {
    minifyEnabled true
    shrinkResources true
-   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    if (System.getenv('SITR_STORE')) signingConfig signingConfigs.production
   }
  }
- buildFeatures { compose true }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ buildFeatures {
+  compose true
+  buildConfig false
+ }
+ compileOptions {
+  sourceCompatibility JavaVersion.VERSION_17
+  targetCompatibility JavaVersion.VERSION_17
+ }
+}
+kotlin {
+ compilerOptions {
+  jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+ }
 }
 dependencies {
  implementation 'androidx.activity:activity-compose:1.10.1'
