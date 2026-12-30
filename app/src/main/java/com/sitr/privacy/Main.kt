@@ -152,7 +152,7 @@ fun titles()=listOf("",tr("مختبر التأثير والستارة","Effect &
  }
 }
 @Composable fun Slide(s:String,n:Int,range:IntRange=0..100,f:(Int)->Unit){
- Column{Text("$s  ·  $n");Slider(n.toFloat(),{f(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}
+ Column{Text("$s  ·  $n");val slider=remember(range){SliderState(n.toFloat(),trackRange=range.first.toFloat()..range.last.toFloat())};SideEffect{slider.value=n.toFloat()};Slider(slider,{slider.value=it;f(it.toInt())})}
 }
 @Composable fun Main.Overlay(){
  if(!allowed()){
@@ -184,8 +184,9 @@ fun titles()=listOf("",tr("مختبر التأثير والستارة","Effect &
  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
   Act(tr("السماح بإشعار التحكم والإيقاف","Allow control and stop notification")){notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)}
  }
- titles().forEachIndexed{i,t->if(i==1)Label(tr("التأثير والتشغيل","Display & automation")) else if(i==5)Label(tr("النظام والخصوصية","System & privacy"));if(i>0&&(i!=9||hasFace))ListItem(headlineContent={Text(t)},modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable{vm.page=i},trailingContent={Text(if(arabic())"‹" else "›")})}
+ titles().forEachIndexed{i,t->if(i==1)Label(tr("التأثير والتشغيل","Display & automation")) else if(i==5)Label(tr("النظام والخصوصية","System & privacy"));if(i>0&&(i!=9||hasFace))ListItem(modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable{vm.page=i},trailingContent={Text(if(arabic())"‹" else "›")}){Text(t)}}
 }
+
 
 
 

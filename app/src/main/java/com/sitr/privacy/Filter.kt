@@ -12,6 +12,9 @@ class Filter(context:Context):View(context){
  private val p=Paint(Paint.ANTI_ALIAS_FLAG)
  private val box=RectF()
  private val path=Path()
+ private fun gradient(x:Float,y:Float,u:Float,v:Float,fill:Int,color:Int,soft:Int)=
+  LinearGradient(x,y,u,v,intArrayOf(fill,fill,color and 0xffffff),
+   floatArrayOf(0f,(100-soft)*.0099f,1f),Shader.TileMode.CLAMP)
  private val gradients=mutableMapOf<String,LinearGradient>()
  override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){gradients.clear()}
  var style:Config=emptyMap()
@@ -48,8 +51,7 @@ class Filter(context:Context):View(context){
      val a=c.v(k)*255/100
      if(a==0)return
      val fill=(color and 0xffffff) or (a shl 24)
-     p.shader=gradients.getOrPut(k){LinearGradient(x,y,u,v,intArrayOf(fill,fill,color and 0xffffff),
-      floatArrayOf(0f,(100-c.v("soft"))*.0099f,1f),Shader.TileMode.CLAMP)}
+     p.shader=gradients.getOrPut(k){gradient(x,y,u,v,fill,color,c.v("soft"))}
      p.alpha=255;canvas.drawRect(0f,0f,w,h,p)
     }
     edge("left",0f,0f,w*span,0f);edge("right",w,0f,w*(1-span),0f)
@@ -59,6 +61,7 @@ class Filter(context:Context):View(context){
   }
  }
 }
+
 
 
 

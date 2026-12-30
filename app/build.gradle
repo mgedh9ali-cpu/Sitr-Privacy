@@ -1,55 +1,57 @@
 plugins {
- id 'com.android.application' version '8.10.1'
- id 'org.jetbrains.kotlin.android' version '2.1.21'
- id 'org.jetbrains.kotlin.plugin.compose' version '2.1.21'
+ id 'com.android.application' version '9.5.3'
+
+ id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
 }
 android {
- namespace 'com.sitr.privacy'
- compileSdk 36
+ namespace = 'com.sitr.privacy'
+ compileSdk = 37
  defaultConfig {
-  applicationId 'com.sitr.privacy'
-  minSdk 29
-  targetSdk 36
-  versionName '1.1.0'
-  versionCode 2
-  testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+  applicationId = 'com.sitr.privacy'
+  minSdk = 29
+  targetSdk = 36
+  versionName = '1.1.0'
+  versionCode = 2
+  testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
  }
- flavorDimensions 'vision'
+ flavorDimensions += 'vision'
  productFlavors {
-  core { dimension 'vision' }
-  face { dimension 'vision'; applicationIdSuffix '.face' }
+  core { dimension = 'vision' }
+  face { dimension = 'vision'; applicationIdSuffix = '.face' }
  }
  signingConfigs {
   if (System.getenv('SITR_STORE')) {
    production {
-    storeFile file(System.getenv('SITR_STORE'))
-    storePassword System.getenv('SITR_PASSWORD')
-    keyAlias 'sitr'
-    keyPassword System.getenv('SITR_PASSWORD')
+    storeFile = file(System.getenv('SITR_STORE'))
+    storePassword = System.getenv('SITR_PASSWORD')
+    keyAlias = 'sitr'
+    keyPassword = System.getenv('SITR_PASSWORD')
    }
   }
  }
  buildTypes {
   release {
-   minifyEnabled true
-   shrinkResources true
+   minifyEnabled = true
+   shrinkResources = true
    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-   if (System.getenv('SITR_STORE')) signingConfig signingConfigs.production
+   if (System.getenv('SITR_STORE')) signingConfig = signingConfigs.production
   }
  }
- buildFeatures { compose true }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ buildFeatures { compose = true }
+ compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {
- implementation 'androidx.activity:activity-compose:1.10.1'
- implementation 'androidx.compose.material3:material3:1.3.2'
- implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1'
- implementation 'androidx.datastore:datastore-preferences:1.1.7'
+ implementation 'androidx.activity:activity-compose:1.13.1'
+ implementation 'androidx.compose.material3:material3:1.5.0'
+ implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1'
+ implementation 'androidx.datastore:datastore-preferences:1.3.0'
  faceImplementation 'com.google.mlkit:face-detection:16.1.7'
- faceImplementation 'androidx.camera:camera-camera2:1.4.2'
- faceImplementation 'androidx.camera:camera-lifecycle:1.4.2'
+ faceImplementation 'androidx.camera:camera-camera2:1.7.0'
+ faceImplementation 'androidx.camera:camera-lifecycle:1.7.0'
  testImplementation 'junit:junit:4.13.2'
- androidTestImplementation 'androidx.test.ext:junit:1.2.1'
- androidTestImplementation 'androidx.compose.ui:ui-test-junit4:1.7.8'
+ androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+ androidTestImplementation 'androidx.compose.ui:ui-test-junit4:1.13.1'
 }
+
+
 
