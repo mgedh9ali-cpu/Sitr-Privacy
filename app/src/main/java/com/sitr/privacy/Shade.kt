@@ -9,7 +9,7 @@ import android.hardware.*
 import android.os.*
 import android.view.*
 import android.view.WindowManager.LayoutParams as LP
-import android.widget.TextView
+import android.graphics.Canvas
 import java.time.LocalDateTime
 
 class Shade:Service(),SensorEventListener{
@@ -17,10 +17,17 @@ class Shade:Service(),SensorEventListener{
  private val wm by lazy{getSystemService(WindowManager::class.java)}
  private val sensors by lazy{getSystemService(SensorManager::class.java)}
  private val shade by lazy{Filter(this)}
- private class StopButton(context:Context):TextView(context){override fun performClick():Boolean=super.performClick()}
+ private class StopButton(context:Context):View(context){
+  private val stroke=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=-1;strokeWidth=3*resources.displayMetrics.density;strokeCap=android.graphics.Paint.Cap.ROUND}
+  override fun onDraw(canvas:Canvas){
+   val a=width*.32f;val b=width-a
+   canvas.drawLine(a,a,b,b,stroke);canvas.drawLine(b,a,a,b,stroke)
+  }
+  override fun performClick():Boolean=super.performClick()
+ }
  private val handle by lazy{StopButton(this).apply{
   contentDescription=tr("إيقاف الكل","Stop all")
-  text="×";textSize=25f;gravity=Gravity.CENTER;setTextColor(-1);setBackgroundColor(0xff234d86.toInt())
+  importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;setBackgroundColor(0xff234d86.toInt())
   setOnClickListener{runCommand("stop")}
   var x=0f;var y=0f;var dragged=false
   setOnTouchListener{v,e->
@@ -160,3 +167,4 @@ class Shade:Service(),SensorEventListener{
     addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,action(cmd)).build())
   }.build()
 }
+
