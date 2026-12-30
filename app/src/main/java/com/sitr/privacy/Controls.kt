@@ -36,6 +36,8 @@ abstract class ControlTile(val cmd:String):TileService(){
  override fun onClick(){
   if(isLocked){unlockAndRun{execute()}}else execute()
  }
+ // PendingIntent overload is unavailable before Android 14.
+ @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
  @Suppress("DEPRECATION")
  private fun execute(){
   if(cmd!="save"&&(!allowed()||cmd=="auto"&&(!usage()||config.value.keys.none{it.startsWith("pkg:")})||cmd in listOf("read","auto","save")&&config.value.on("lock"))){
@@ -115,5 +117,6 @@ class Inbox:NotificationListenerService(){
  fun entries()=runCatching{activeNotifications.orEmpty().filter{it.packageName!=packageName&&it.isClearable&&!it.isOngoing}
   .map{Triple(it.packageName,it.postTime,it.key)}}.getOrDefault(emptyList())
 }
+
 
 

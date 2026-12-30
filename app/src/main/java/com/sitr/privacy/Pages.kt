@@ -55,7 +55,7 @@ import java.util.Date
 @Composable fun Main.inboxPage(){
  Label(tr("إخفاء المحتوى من النظام","Hide previews in Android"))
  Note(tr("اختر إخفاء المحتوى الحساس على شاشة القفل. في HyperOS جرّب الإعدادات ← التطبيقات ← قفل التطبيقات ← إخفاء محتوى الإشعارات. عطّل الإشعارات العائمة للتطبيقات الحساسة عند الحاجة.","Hide sensitive content on the lock screen. On HyperOS try Settings › Apps › App lock › Hide notification content. Disable floating alerts for sensitive apps as needed."))
- Act(tr("إعدادات الإشعارات","Notification settings")){go(Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS)}
+ Act(tr("إعدادات الإشعارات","Notification settings")){go(if(Build.VERSION.SDK_INT>=33)Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS else Settings.ACTION_SOUND_SETTINGS)}
  Act(tr("إعدادات الأمان","Security settings")){go(Settings.ACTION_SECURITY_SETTINGS)}
  HorizontalDivider()
  Label(tr("تأجيل اختياري","Optional snooze"))
@@ -146,10 +146,12 @@ import java.util.Date
   tr("قفل الإعدادات","Settings lock") to if(getSystemService(KeyguardManager::class.java).isDeviceSecure)ok else manual,
   tr("الضوء","Light sensor") to if(packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_LIGHT))ok else no,
   tr("توفير الطاقة","Power saver") to ok,
-  titles()[9] to when{!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)->no;!hasFace->manual;checkSelfPermission(android.Manifest.permission.CAMERA)!=0->grant;else->ok})
+  titles()[9] to when{!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)->no;!hasFace->manual;checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED->grant;else->ok})
  items.forEach{(s,r)->HorizontalDivider();Text(s);Note(r)}
  if(!hasFace)Note(tr("يتطلب تنبيه الوجه النسخة الاختيارية المنفصلة.","Face alert requires the separate optional edition."))
  overlay()
 }
+
+
 
 

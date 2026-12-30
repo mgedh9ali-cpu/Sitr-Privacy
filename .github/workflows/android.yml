@@ -19,7 +19,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
-      - run: ./gradlew test lintRelease assembleDebug assembleRelease --continue
+      - run: ./gradlew test lintCoreRelease lintFaceRelease assembleDebug assembleRelease --continue
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,7 +28,7 @@ jobs:
             app/build/outputs/apk/
             app/build/reports/
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && vars.SITR_SIGNING_READY == 'true'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -57,3 +57,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/*/release/*.apk --generate-notes
+

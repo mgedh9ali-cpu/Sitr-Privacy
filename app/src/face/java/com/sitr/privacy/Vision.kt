@@ -34,7 +34,7 @@ const val hasFace=true
  if(saving||system){Note(tr("متوقف لتوفير الطاقة","Disabled for power saving"));return}
  if(!running){
   Act(tr("أوافق على تشغيل الكاميرا لهذه الجلسة","I agree to use the camera this session")){
-   if(checkSelfPermission(Manifest.permission.CAMERA)==0)running=true else ask.launch(Manifest.permission.CAMERA)
+   if(checkSelfPermission(Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)running=true else ask.launch(Manifest.permission.CAMERA)
   }
   return
  }
@@ -68,4 +68,5 @@ const val hasFace=true
   onDispose{closed=true;analysis.clearAnalyzer();if(future.isDone)runCatching{future.get().unbind(analysis)};detector.close()}
  }
 }
+
 
