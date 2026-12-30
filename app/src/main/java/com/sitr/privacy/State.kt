@@ -8,12 +8,14 @@ import android.app.NotificationManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,10 +41,16 @@ private val syncKeys = setOf("save", "auto", "panic", "mode", "h.mode", "lock", 
 
 lateinit var app: Sitr
 
-fun tr(ar: String, en: String): String {
-    val locales = app.resources.configuration.locales
-    return if (!locales.isEmpty && locales[0].language == "ar") ar else en
+fun arabic(): Boolean = when (config.value.v("language")) {
+    1 -> true
+    2 -> false
+    else -> {
+        val locales = app.resources.configuration.locales
+        !locales.isEmpty && locales[0].language == "ar"
+    }
 }
+
+fun tr(ar: String, en: String): String = if (arabic()) ar else en
 
 val defaults = mapOf(
     "level" to 40, "x" to 50, "y" to 50, "width" to 80, "height" to 26,
@@ -76,6 +84,7 @@ val rules = buildMap<String, IntRange> {
     put("size", 32..80)
     put("opacity", 30..100)
     put("theme", 0..3)
+    put("language", 0..2)
     put("days", 1..127)
     put("start", 0..1439)
     put("end", 0..1439)
@@ -180,7 +189,9 @@ private fun persistState(debounceVisual: Boolean) {
                 it[stateKey] = snapshot
                 it[untilKey] = targetUntil
             }
-        }.onFailure(::report)
+        }.onFailure {
+            if (it !is CancellationException) report(it)
+        }
     }
 }
 
@@ -207,9 +218,18 @@ fun change(delta: Config, remove: Set<String> = emptySet()) {
 
 fun set(k: String, n: Int) = change(mapOf(k to n))
 
-fun usage() = app.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
-    AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName
-) == AppOpsManager.MODE_ALLOWED
+fun usage(): Boolean {
+    val ops = app.getSystemService(AppOpsManager::class.java)
+    if (Build.VERSION.SDK_INT >= 36) {
+        return ops.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName
+        ) == AppOpsManager.MODE_ALLOWED
+    }
+    @Suppress("DEPRECATION")
+    return ops.unsafeCheckOpNoThrow(
+        AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName
+    ) == AppOpsManager.MODE_ALLOWED
+}
 
 fun allowed() = Settings.canDrawOverlays(app)
 

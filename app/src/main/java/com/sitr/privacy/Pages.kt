@@ -327,8 +327,14 @@ fun Main.Preferences(c: Config) {
     if (Build.VERSION.SDK_INT >= 31) {
         Toggle(tr("ألوان النظام", "Dynamic colors"), c.on("dynamic")) { flip("dynamic", it) }
     }
+    Label("اللغة  /  Language")
+    Choice(listOf(tr("النظام", "System"), "العربية", "English"), c.v("language")) {
+        set("language", it)
+        shortcuts()
+        sync()
+    }
     if (Build.VERSION.SDK_INT >= 33) {
-        Act(tr("لغة التطبيق (العربية / English)", "App language (English / العربية)")) {
+        Act(tr("لغة التطبيق في إعدادات النظام", "System app language")) {
             go(Settings.ACTION_APP_LOCALE_SETTINGS, "package:$packageName".toUri())
         }
     }

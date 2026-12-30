@@ -195,8 +195,7 @@ fun quick(a: String): ShortcutInfo = ShortcutInfo.Builder(app, a)
 
 fun shortcuts() {
     val manager = app.getSystemService(ShortcutManager::class.java)
-    val locales = app.resources.configuration.locales
-    val lang = if (!locales.isEmpty) locales[0].language else "en"
+    val lang = if (arabic()) "ar" else "en"
     val lastLang = shortcutPrefs.getString("lang", null)
     runCatching {
         if (manager.dynamicShortcuts.isEmpty() || lastLang != lang) {

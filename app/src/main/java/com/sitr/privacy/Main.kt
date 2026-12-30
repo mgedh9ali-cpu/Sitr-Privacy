@@ -66,10 +66,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,10 +81,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -256,118 +260,140 @@ class Main : ComponentActivity() {
                     background = Color(0xfff5f6f8)
                 )
             }
-            MaterialTheme(colorScheme = scheme) {
-                Surface(Modifier.fillMaxSize(), color = scheme.background) {
-                    val page = vm.page
-                    SideEffect {
-                        val controller = WindowCompat.getInsetsController(window, window.decorView)
-                        controller.isAppearanceLightStatusBars = !dark
-                        controller.isAppearanceLightNavigationBars = !dark
-                        if (c.on("lock") || page in listOf(4, 5, 9)) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        } else {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        }
-                    }
-
-                    if (confirmImportDialog && pendingImport != null && (!c.on("lock") || authenticated)) {
-                        val incomingCount = pendingImport!!.size
-                        AlertDialog(
-                            onDismissRequest = { discardImport() },
-                            title = { Text(tr("تأكيد استيراد الإعدادات", "Confirm settings import")) },
-                            text = {
-                                Text(
-                                    tr(
-                                        "سيستبدل الملف ($incomingCount إعداداً) إعداداتك الحالية ويوقف التشغيل التلقائي واليدوي.",
-                                        "This file ($incomingCount entries) will replace your current settings and stop active/scheduled automation."
-                                    )
-                                )
-                            },
-                            confirmButton = {
-                                TextButton({ applyImport() }) { Text(tr("استيراد", "Import")) }
-                            },
-                            dismissButton = {
-                                TextButton({ discardImport() }) { Text(tr("إلغاء", "Cancel")) }
-                            }
-                        )
-                    }
-
-                    BackHandler(page != 0) { vm.page = 0 }
-                    Column(
-                        Modifier
-                            .safeDrawingPadding()
-                            .imePadding()
-                            .padding(horizontal = 18.dp)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (page != 0) {
-                                TextButton({ vm.page = 0 }) { Text(tr("رجوع", "Back")) }
-                            }
-                            Text(
-                                if (page == 0) getString(R.string.app) else titles()[page],
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            if (level >= 0 || c.on("schedule")) {
-                                TextButton({ runCommand("stop") }) {
-                                    Text(tr("إيقاف الكل", "Stop all"), color = scheme.error)
+            val isArabic = when (c.v("language")) {
+                1 -> true
+                2 -> false
+                else -> arabic()
+            }
+            key(c.v("language")) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+                ) {
+                    MaterialTheme(colorScheme = scheme) {
+                        Surface(Modifier.fillMaxSize(), color = scheme.background) {
+                            val page = vm.page
+                            SideEffect {
+                                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                                controller.isAppearanceLightStatusBars = !dark
+                                controller.isAppearanceLightNavigationBars = !dark
+                                if (c.on("lock") || page in listOf(4, 5, 9)) {
+                                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                                } else {
+                                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                                 }
                             }
-                            if (page == 0) {
-                                TextButton({ vm.page = 8 }) { Text(tr("الإعدادات", "Settings")) }
+
+                            if (confirmImportDialog && pendingImport != null && (!c.on("lock") || authenticated)) {
+                                val incomingCount = pendingImport!!.size
+                                AlertDialog(
+                                    onDismissRequest = { discardImport() },
+                                    title = { Text(tr("تأكيد استيراد الإعدادات", "Confirm settings import")) },
+                                    text = {
+                                        Text(
+                                            tr(
+                                                "سيستبدل الملف ($incomingCount إعداداً) إعداداتك الحالية ويوقف التشغيل التلقائي واليدوي.",
+                                                "This file ($incomingCount entries) will replace your current settings and stop active/scheduled automation."
+                                            )
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton({ applyImport() }) { Text(tr("استيراد", "Import")) }
+                                    },
+                                    dismissButton = {
+                                        TextButton({ discardImport() }) { Text(tr("إلغاء", "Cancel")) }
+                                    }
+                                )
                             }
-                        }
-                        if (err.isNotEmpty()) {
-                            TextButton({ error.value = "" }) {
-                                Text(tr("تعذرت العملية • ", "Operation failed • ") + err)
-                            }
-                        }
-                        if (c.on("lock") && !authenticated) {
+
+                            BackHandler(page != 0) { vm.page = 0 }
                             Column(
                                 Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    .safeDrawingPadding()
+                                    .imePadding()
+                                    .padding(horizontal = 18.dp)
                             ) {
-                                if (pendingImport != null) {
-                                    Note(
-                                        tr(
-                                            "يوجد ملف إعدادات بانتظار المراجعة بعد فتح القفل.",
-                                            "A settings file is waiting for review after unlock."
-                                        )
-                                    )
-                                }
-                                Act(tr("فتح القفل", "Unlock")) { unlock() }
-                            }
-                        } else {
-                            AnimatedContent(
-                                targetState = page,
-                                modifier = Modifier.weight(1f),
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                label = "page"
-                            ) { activePage ->
-                                Column(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    when (activePage) {
-                                        0 -> Home(c, level, vm, revision)
-                                        1 -> Editor(c)
-                                        2 -> ProfilesPage(c)
-                                        3 -> Scheduling(c, revision)
-                                        4 -> Applications(c, revision)
-                                        5 -> InboxPage(revision)
-                                        6 -> Integration()
-                                        7 -> Diagnostics(c, level, revision)
-                                        8 -> Preferences(c)
-                                        9 -> Vision(c.saving())
+                                    if (page != 0) {
+                                        TextButton({ vm.page = 0 }) { Text(tr("رجوع", "Back")) }
                                     }
-                                    Spacer(Modifier.height(24.dp))
+                                    Text(
+                                        if (page == 0) {
+                                            if (hasFace) tr("سِتر (وجه)", "Sitr Face") else tr("سِتر", "Sitr Privacy")
+                                        } else titles()[page],
+                                        Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                    if (page == 0) {
+                                        TextButton({
+                                            set("language", if (isArabic) 2 else 1)
+                                            shortcuts()
+                                            sync()
+                                        }) {
+                                            Text(if (isArabic) "EN" else "عربي")
+                                        }
+                                    }
+                                    if (level >= 0 || c.on("schedule")) {
+                                        TextButton({ runCommand("stop") }) {
+                                            Text(tr("إيقاف الكل", "Stop all"), color = scheme.error)
+                                        }
+                                    }
+                                    if (page == 0) {
+                                        TextButton({ vm.page = 8 }) { Text(tr("الإعدادات", "Settings")) }
+                                    }
+                                }
+                                if (err.isNotEmpty()) {
+                                    TextButton({ error.value = "" }) {
+                                        Text(tr("تعذرت العملية • ", "Operation failed • ") + err)
+                                    }
+                                }
+                                if (c.on("lock") && !authenticated) {
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 24.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (pendingImport != null) {
+                                            Note(
+                                                tr(
+                                                    "يوجد ملف إعدادات بانتظار المراجعة بعد فتح القفل.",
+                                                    "A settings file is waiting for review after unlock."
+                                                )
+                                            )
+                                        }
+                                        Act(tr("فتح القفل", "Unlock")) { unlock() }
+                                    }
+                                } else {
+                                    AnimatedContent(
+                                        targetState = page,
+                                        modifier = Modifier.weight(1f),
+                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                        label = "page"
+                                    ) { activePage ->
+                                        Column(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            when (activePage) {
+                                                0 -> Home(c, level, vm, revision)
+                                                1 -> Editor(c)
+                                                2 -> ProfilesPage(c)
+                                                3 -> Scheduling(c, revision)
+                                                4 -> Applications(c, revision)
+                                                5 -> InboxPage(revision)
+                                                6 -> Integration()
+                                                7 -> Diagnostics(c, level, revision)
+                                                8 -> Preferences(c)
+                                                9 -> Vision(c.saving())
+                                            }
+                                            Spacer(Modifier.height(24.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
