@@ -1,6 +1,7 @@
 package com.sitr.privacy
 
 import android.app.*
+import androidx.core.content.edit
 import android.appwidget.*
 import android.content.*
 import android.content.pm.*
@@ -76,6 +77,7 @@ fun sync(){
   val ids=m.getAppWidgetIds(ComponentName(app,w))
   if(ids.isEmpty())return@forEachIndexed
   val view=RemoteViews(app.packageName,R.layout.widget)
+  view.setInt(R.id.panel,"setBackgroundColor",0xff15191f.toInt())
   val level=status.value
   val title=if(level>0)"$level%" else if(level==0)tr("انتظار","Idle") else tr("تشغيل","Start")
   listOf(R.id.power,R.id.down,R.id.up,R.id.mode).forEachIndexed{j,id->
@@ -90,7 +92,7 @@ val quickNames get()=mapOf("start" to tr("تشغيل","Start"),"stop" to tr("إ�
 private val shortcutToken by lazy {
  val prefs=app.getSharedPreferences("shortcuts",Context.MODE_PRIVATE)
  prefs.getString("token",null)?:java.util.UUID.randomUUID().toString().also{
-  prefs.edit().putString("token",it).apply()
+  val token=it; prefs.edit{putString("token",token)}
  }
 }
 fun quick(a:String)=ShortcutInfo.Builder(app,a).setShortLabel(quickNames.getValue(a))
@@ -117,6 +119,8 @@ class Inbox:NotificationListenerService(){
  fun entries()=runCatching{activeNotifications.orEmpty().filter{it.packageName!=packageName&&it.isClearable&&!it.isOngoing}
   .map{Triple(it.packageName,it.postTime,it.key)}}.getOrDefault(emptyList())
 }
+
+
 
 
 

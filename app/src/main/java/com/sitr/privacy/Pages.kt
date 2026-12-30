@@ -19,8 +19,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.*
 import java.util.Date
 
-@Composable fun Main.applications(c:Config){
- overlay()
+@Composable fun Main.Applications(c:Config){
+ Overlay()
  Note(tr("وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 2.5 ثانية أثناء نشاط الشاشة. قد يتأخر أو يخطئ مع النوافذ المتعددة. لا نحفظ سجل الاستخدام.","Usage access estimates the foreground app every 2.5 seconds with screen on. Switching may lag or be inaccurate in split screen. No usage history is stored."))
  if(!usage())Act(tr("منح وصول الاستخدام","Grant usage access")){go(Settings.ACTION_USAGE_ACCESS_SETTINGS)}
  else if(allowed()&&!c.saving()&&c.keys.any{it.startsWith("pkg:")})Toggle(tr("تشغيل قواعد التطبيقات","Run app rules"),c.on("auto")&&Shade.instance!=null){
@@ -52,7 +52,7 @@ import java.util.Date
  }
  if(results.size>count)Act(tr("المزيد","More")){count+=20}
 }
-@Composable fun Main.inboxPage(){
+@Composable fun Main.InboxPage(){
  Label(tr("إخفاء المحتوى من النظام","Hide previews in Android"))
  Note(tr("اختر إخفاء المحتوى الحساس على شاشة القفل. في HyperOS جرّب الإعدادات ← التطبيقات ← قفل التطبيقات ← إخفاء محتوى الإشعارات. عطّل الإشعارات العائمة للتطبيقات الحساسة عند الحاجة.","Hide sensitive content on the lock screen. On HyperOS try Settings › Apps › App lock › Hide notification content. Disable floating alerts for sensitive apps as needed."))
  Act(tr("إعدادات الإشعارات","Notification settings")){go(if(Build.VERSION.SDK_INT>=33)Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS else Settings.ACTION_SOUND_SETTINGS)}
@@ -72,7 +72,7 @@ import java.util.Date
   }
  }
 }
-@Composable fun Main.integration(){
+@Composable fun Main.Integration(){
  Note(tr("اسحب لوحة التحكم وافتح تحرير، ثم اسحب بلاطة سِتر إلى الأعلى. في شاومي افتح مركز التحكم من اليمين. الضغط المطوّل يفتح الإعدادات حيث يدعم النظام ذلك.","Open Quick Settings › Edit and drag a Sitr tile up. On Xiaomi pull from the right. Long press opens settings where supported."))
  if(Build.VERSION.SDK_INT>=33)tiles.forEachIndexed{i,t->
   val title=getString(labels[i])
@@ -89,8 +89,10 @@ import java.util.Date
  val shortcuts=getSystemService(ShortcutManager::class.java)
  if(shortcuts.isRequestPinShortcutSupported)quickNames.forEach{(a,s)->Act(tr("تثبيت اختصار • ","Pin shortcut • ")+s){shortcuts.requestPinShortcut(quick(a),null)}}
 }
-@Composable fun Main.preferences(c:Config){
+@Composable fun Main.Preferences(c:Config){
  fun flip(k:String,b:Boolean)=set(k,if(b)1 else 0)
+ Label("اللغة  /  Language")
+ Choice(listOf(tr("النظام","System"),"العربية","English"),c.v("language")){set("language",it);sync()}
  Label(tr("المظهر","Appearance"))
  Choice(listOf(tr("النظام","System"),tr("فاتح","Light"),tr("داكن","Dark"),"AMOLED"),c.v("theme")){set("theme",it)}
  if(Build.VERSION.SDK_INT>=31)Toggle(tr("ألوان النظام","Dynamic colors"),c.on("dynamic")){flip("dynamic",it)}
@@ -113,7 +115,7 @@ import java.util.Date
  Act(tr("استيراد","Import")){load.launch(arrayOf("application/json","text/plain"))}
  Act(tr("استعادة الافتراضيات","Restore defaults")){runCommand("stop");change(emptyMap(),config.value.keys-"lock")}
 }
-@Composable fun Main.diagnostics(c:Config,level:Int){
+@Composable fun Main.Diagnostics(c:Config,level:Int){
  Label(Build.MANUFACTURER+" "+Build.MODEL+" • Android "+Build.VERSION.RELEASE)
  Text(if(level<0)tr("الخدمة متوقفة","Service stopped")else if(level==0)tr("انتظار","Standby")else tr("طبقة مضافة • ","Overlay attached • ")+"$level%")
  Note(tr("إضافة الطبقة لا تضمن ظهورها على كل نافذة.","An attached overlay may still be hidden on protected windows."))
@@ -149,8 +151,10 @@ import java.util.Date
   titles()[9] to when{!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)->no;!hasFace->manual;checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED->grant;else->ok})
  items.forEach{(s,r)->HorizontalDivider();Text(s);Note(r)}
  if(!hasFace)Note(tr("يتطلب تنبيه الوجه النسخة الاختيارية المنفصلة.","Face alert requires the separate optional edition."))
- overlay()
+ Overlay()
 }
+
+
 
 
 

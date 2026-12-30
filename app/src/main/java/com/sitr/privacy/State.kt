@@ -14,7 +14,12 @@ import java.time.*
 val Context.store by preferencesDataStore("privacy")
 val scope = CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
 lateinit var app:Sitr
-fun tr(ar:String,en:String)=if(app.resources.configuration.locales[0].language=="ar") ar else en
+fun arabic()=when(config.value.v("language")){
+ 1->true
+ 2->false
+ else->app.resources.configuration.locales[0].language=="ar"
+}
+fun tr(ar:String,en:String)=if(arabic()) ar else en
 val defaults=mapOf("level" to 40,"x" to 50,"y" to 50,"width" to 80,"height" to 26,
  "edge" to 40,"left" to 70,"right" to 70,"top" to 0,"bottom" to 0,"soft" to 80,
  "end" to 1020,"start" to 540,"days" to 127,"size" to 46,"opacity" to 85,"duration" to 15)
@@ -28,7 +33,7 @@ val rules=buildMap<String,IntRange>{
  "width","height","edge"->5..100
  else->0..100})
  for(k in listOf("save","light","float","resume","boot","dynamic","buzz")) put(k,0..1)
- put("size",32..80);put("opacity",30..100);put("theme",0..3)
+ put("size",32..80);put("opacity",30..100);put("theme",0..3);put("language",0..2)
  put("days",1..127);put("start",0..1439);put("end",0..1439);put("duration",1..1440)
 }
 fun range(k:String)=rules[k] ?: if(k.matches(Regex("pkg:[a-zA-Z0-9_.]{1,200}"))) 1..100
@@ -73,13 +78,18 @@ fun change(delta:Config,remove:Set<String> = emptySet()){
  config.value=next
  writer?.cancel()
  writer=scope.launch { if(delta.keys.any{it.removePrefix("h.") in visual})delay(100)
-  runCatching { app.store.edit{it[stringPreferencesKey("state")]=next.json()} }.onFailure(::report) }
+  runCatching { app.store.edit{it[stringPreferencesKey("state")]=next.json()} }.onFailure{if(it !is CancellationException)report(it)} }
  Shade.instance?.refresh()
  if(delta.keys.any{it in listOf("save","auto","panic","mode","h.mode","lock")})sync()
 }
 fun set(k:String,n:Int)=change(mapOf(k to n))
-fun usage()=app.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
+fun usage():Boolean {
+ val ops=app.getSystemService(AppOpsManager::class.java)
+ if(Build.VERSION.SDK_INT>=36)return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),app.packageName)==AppOpsManager.MODE_ALLOWED
+ @Suppress("DEPRECATION")
+ return ops.unsafeCheckOpNoThrow(
  AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),app.packageName)==AppOpsManager.MODE_ALLOWED
+}
 fun allowed()=Settings.canDrawOverlays(app)
 fun Config.saving()=on("save")||app.getSystemService(PowerManager::class.java).isPowerSaveMode
 fun Config.scheduled(now:LocalDateTime):Boolean {
@@ -144,6 +154,8 @@ fun runCommand(a:String){
  }
 }
 fun openMain(){runCatching{app.startActivity(Intent(app,Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+
+
 
 
 

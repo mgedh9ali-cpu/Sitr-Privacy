@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
 
-@Composable fun editor(c:Config){
+@Composable fun Editor(c:Config){
  var h by remember{mutableStateOf(horizontal())}
  Choice(listOf(tr("عمودي","Portrait"),tr("أفقي","Landscape")),if(h)1 else 0){h=it==1}
  val prefix=if(h)"h." else ""
@@ -38,18 +38,18 @@ import java.util.Locale
  }
  Toggle(tr("مقارنة بلا تأثير","Compare original"),compare){compare=it}
  Note(tr("هذه معاينة محلية. أوقف الخدمة قبل التعديل لتجنب تراكب التأثيرين. تسري التغييرات مباشرة عند التشغيل.","Local preview. Stop the service to avoid double dimming. Changes apply live when active."))
- @Composable fun adjust(k:String,title:String){Slide(title,view.v(k),rules.getValue(k)){set(prefix+k,it)}}
- adjust("level",tr("القوة","Strength"))
+ @Composable fun Adjust(k:String,title:String){Slide(title,view.v(k),rules.getValue(k)){set(prefix+k,it)}}
+ Adjust("level",tr("القوة","Strength"))
  Choice(listOf(tr("عادي","Normal"),tr("جانبي","Edges"),tr("قراءة","Reading"),tr("ليلي","Night")),v.v("mode")){set(prefix+"mode",it)}
  if(v.v("mode")==2){
   Note(tr("اسحب الفتحة في المعاينة. يمكن تحريكها أثناء التشغيل بالزر العائم.","Drag the opening here or move the floating button while active."))
   Choice(listOf(tr("مستدير","Rounded"),tr("بيضاوي","Oval"),tr("مستطيل","Rectangle")),v.v("shape")){set(prefix+"shape",it)}
-  adjust("width",tr("العرض","Width"));adjust("height",tr("الارتفاع","Height"))
-  adjust("x",tr("أفقي","X"));adjust("y",tr("رأسي","Y"))
+  Adjust("width",tr("العرض","Width"));Adjust("height",tr("الارتفاع","Height"))
+  Adjust("x",tr("أفقي","X"));Adjust("y",tr("رأسي","Y"))
  }
  if(v.v("mode")==1){
-  adjust("edge",tr("عرض الحواف","Edge width"));adjust("soft",tr("النعومة","Softness"))
-  adjust("left",tr("يسار","Left"));adjust("right",tr("يمين","Right"));adjust("top",tr("أعلى","Top"));adjust("bottom",tr("أسفل","Bottom"))
+  Adjust("edge",tr("عرض الحواف","Edge width"));Adjust("soft",tr("النعومة","Softness"))
+  Adjust("left",tr("يسار","Left"));Adjust("right",tr("يمين","Right"));Adjust("top",tr("أعلى","Top"));Adjust("bottom",tr("أسفل","Bottom"))
  }
  Label(tr("لون الطبقة","Overlay tint"))
  val palette=listOf(0,0x060809,0x252936,0x071a40,0x072e1c,0x402013,0x754509,v.v("favorite"))
@@ -60,11 +60,11 @@ import java.util.Locale
   val shift=16-8*i
   Slide(k,(color shr shift) and 255,0..255){set(prefix+"color",(color and (255 shl shift).inv()) or (it shl shift))}
  }
- adjust("warm",tr("الدفء","Warmth"))
+ Adjust("warm",tr("الدفء","Warmth"))
  Act(tr("حفظ اللون المفضل","Save favorite color")){set(prefix+"favorite",color)}
  Act(tr("استعادة افتراضيات هذا الاتجاه","Reset this orientation")){change(emptyMap(),visual.map{prefix+it}.toSet())}
 }
-@Composable fun profilesPage(c:Config){
+@Composable fun ProfilesPage(c:Config){
  Note(tr("يحفظ كل ملف إعدادات الاتجاهين. تطبيق الملف يغيّر التأثير دون بدء الخدمة.","Each profile stores both orientations. Applying one does not start the service."))
  val names=listOf(tr("العمل","Work"),tr("المنزل","Home"),tr("المواصلات","Transit"),tr("الاجتماعات","Meetings"),tr("الليل","Night"),tr("عام","Public"))
  names.forEachIndexed{i,n->
@@ -84,8 +84,8 @@ import java.util.Locale
   }
  }
 }
-@Composable fun Main.scheduling(c:Config){
- overlay()
+@Composable fun Main.Scheduling(c:Config){
+ Overlay()
  Label(tr("مؤقت بالدقائق","Timer in minutes"))
  val times=listOf(5,10,15,30,60)
  Choice(times.map{it.toString()},times.indexOf(c.v("duration"))){set("duration",times[it])}
@@ -109,3 +109,4 @@ import java.util.Locale
  if(allowed())Toggle(tr("الجدولة","Schedule"),c.on("schedule")){runCommand("schedule")}
  Toggle(tr("محاولة استعادة الجلسة بعد الإقلاع","Try resuming session at boot"),c.on("boot")){set("boot",if(it)1 else 0)}
 }
+
