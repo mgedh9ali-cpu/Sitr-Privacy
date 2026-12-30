@@ -1,0 +1,59 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: ./gradlew test lintRelease assembleDebug assembleRelease --continue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            app/build/outputs/apk/
+            app/build/reports/
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Sign only with configured key
+        env:
+          KEY: ${{ secrets.SITR_KEY_BASE64 }}
+          SITR_PASSWORD: ${{ secrets.SITR_PASSWORD }}
+        run: |
+          test -n "$KEY" && test -n "$SITR_PASSWORD" || exit 1
+          export SITR_STORE="$RUNNER_TEMP/sitr.p12"
+          trap 'rm -f "$SITR_STORE"' EXIT
+          echo "$KEY" | base64 -d > "$SITR_STORE"
+          ./gradlew --no-daemon assembleRelease
+          for file in app/build/outputs/apk/*/release/*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$file"
+          done
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/*/release/*.apk --generate-notes

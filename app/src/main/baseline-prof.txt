@@ -1,0 +1,6 @@
+Lcom/sitr/privacy/Sitr;
+Lcom/sitr/privacy/Main;
+Lcom/sitr/privacy/Shade;
+Lcom/sitr/privacy/Filter;
+HSPLcom/sitr/privacy/Sitr;->onCreate()V
+HSPLcom/sitr/privacy/Main;->onCreate(Landroid/os/Bundle;)V
