@@ -23,7 +23,7 @@ abstract class ControlTile(val cmd:String):TileService(){
  fun render(){
   val c=config.value
   val enabled=when(cmd){
-   "save"->c.saving()
+   "save"->c.on("save")
    "auto"->c.on("auto")&&Shade.instance!=null&&!c.saving()&&usage()
    "panic"->c.on("panic")&&status.value>0
    "read"->c.v(key("mode"))==2&&status.value>0&&!c.on("panic")
@@ -38,7 +38,7 @@ abstract class ControlTile(val cmd:String):TileService(){
  }
  @Suppress("DEPRECATION")
  private fun execute(){
-  if(cmd!="save"&&(!allowed()||cmd=="auto"&&(!usage()||config.value.keys.none{it.startsWith("pkg:")})||cmd=="read"&&config.value.on("lock"))){
+  if(cmd!="save"&&(!allowed()||cmd=="auto"&&(!usage()||config.value.keys.none{it.startsWith("pkg:")})||cmd in listOf("read","auto","save")&&config.value.on("lock"))){
    val i=Intent(this,Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
    if(Build.VERSION.SDK_INT>=34)startActivityAndCollapse(PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_IMMUTABLE))
    else startActivityAndCollapse(i)
@@ -75,7 +75,7 @@ fun sync(){
   if(ids.isEmpty())return@forEachIndexed
   val view=RemoteViews(app.packageName,R.layout.widget)
   val level=status.value
-  val title=if(level>0)"$level%" else if(level==0)tr("انتظار","Idle") else tr("تشغيل","On")
+  val title=if(level>0)"$level%" else if(level==0)tr("انتظار","Idle") else tr("تشغيل","Start")
   listOf(R.id.power,R.id.down,R.id.up,R.id.mode).forEachIndexed{j,id->
    view.setViewVisibility(id,if(j<listOf(1,3,4)[i])View.VISIBLE else View.GONE)
    view.setTextViewText(id,listOf(title,"−","+",tr("الوضع","Mode"))[j])
@@ -85,8 +85,14 @@ fun sync(){
  }
 }
 val quickNames get()=mapOf("start" to tr("تشغيل","Start"),"stop" to tr("إيقاف","Stop"),"max" to tr("أقصى","Max"),"read" to tr("قراءة","Read"),"settings" to tr("الإعدادات","Settings"))
+private val shortcutToken by lazy {
+ val prefs=app.getSharedPreferences("shortcuts",Context.MODE_PRIVATE)
+ prefs.getString("token",null)?:java.util.UUID.randomUUID().toString().also{
+  prefs.edit().putString("token",it).apply()
+ }
+}
 fun quick(a:String)=ShortcutInfo.Builder(app,a).setShortLabel(quickNames.getValue(a))
- .setIcon(Icon.createWithResource(app,R.drawable.shield)).setIntent(Intent(app,Quick::class.java).setAction(a)).build()
+ .setIcon(Icon.createWithResource(app,R.drawable.shield)).setIntent(Intent(app,Quick::class.java).setAction(a).putExtra("token",shortcutToken)).build()
 fun shortcuts(){
  val manager=app.getSystemService(ShortcutManager::class.java)
  runCatching{if(manager.dynamicShortcuts.isEmpty())manager.dynamicShortcuts=quickNames.keys.take(manager.maxShortcutCountPerActivity).map(::quick)}
@@ -95,7 +101,7 @@ class Quick:Activity(){
  override fun onCreate(b:Bundle?){
   super.onCreate(b)
   val a=intent.action
-  if(a=="settings")openMain() else if(a!=null&&a in quickNames&& (callingPackage==null||callingPackage==packageName)){
+  if(a=="settings")openMain() else if(a!=null&&a in quickNames&& intent.getStringExtra("token")==shortcutToken){
    if(a=="stop"||!getSystemService(KeyguardManager::class.java).isDeviceLocked)runCommand(a)
   }
   finish()
@@ -109,3 +115,5 @@ class Inbox:NotificationListenerService(){
  fun entries()=runCatching{activeNotifications.orEmpty().filter{it.packageName!=packageName&&it.isClearable&&!it.isOngoing}
   .map{Triple(it.packageName,it.postTime,it.key)}}.getOrDefault(emptyList())
 }
+
+

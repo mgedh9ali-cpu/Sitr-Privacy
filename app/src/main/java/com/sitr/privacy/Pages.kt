@@ -24,7 +24,7 @@ import java.util.Date
  Note(tr("وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 2.5 ثانية أثناء نشاط الشاشة. قد يتأخر أو يخطئ مع النوافذ المتعددة. لا نحفظ سجل الاستخدام.","Usage access estimates the foreground app every 2.5 seconds with screen on. Switching may lag or be inaccurate in split screen. No usage history is stored."))
  if(!usage())Act(tr("منح وصول الاستخدام","Grant usage access")){go(Settings.ACTION_USAGE_ACCESS_SETTINGS)}
  else if(allowed()&&!c.saving()&&c.keys.any{it.startsWith("pkg:")})Toggle(tr("تشغيل قواعد التطبيقات","Run app rules"),c.on("auto")&&Shade.instance!=null){
-  if(it)set("auto",0)
+  if(it&&Shade.instance==null)set("auto",0)
   runCommand("auto")
  }
  if(c.saving())Note(tr("القواعد متوقفة لتوفير الطاقة","Rules paused for power saving"))
@@ -151,4 +151,5 @@ import java.util.Date
  if(!hasFace)Note(tr("يتطلب تنبيه الوجه النسخة الاختيارية المنفصلة.","Face alert requires the separate optional edition."))
  overlay()
 }
+
 

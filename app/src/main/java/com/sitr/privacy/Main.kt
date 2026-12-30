@@ -31,11 +31,11 @@ import kotlinx.coroutines.*
 import java.time.*
 
 class Hub:ViewModel(){
- val settings=config.asStateFlowCompat()
+ val settings:kotlinx.coroutines.flow.StateFlow<Config> = config
  val current=status
  var page by mutableIntStateOf(0)
 }
-private fun <T> kotlinx.coroutines.flow.MutableStateFlow<T>.asStateFlowCompat():kotlinx.coroutines.flow.StateFlow<T> =this
+
 class Main:ComponentActivity(){
  var authenticated by mutableStateOf(false)
  var revision by mutableIntStateOf(0)
@@ -52,7 +52,7 @@ class Main:ComponentActivity(){
     while(count<buffer.size){val n=input.read(buffer,count,buffer.size-count);if(n<0)break;count+=n}
     require(count<buffer.size);buffer.copyOf(count)
    }
-   pending=parse(bytes.decodeToString(),true)
+   pending=parse(bytes.decodeToString(),true).also{require(it.v("start")!=it.v("end"))}
    if(!config.value.on("lock"))applyImport()
   }.onFailure(::report)
  }
@@ -79,9 +79,9 @@ class Main:ComponentActivity(){
  override fun onStop(){authenticated=false;super.onStop()}
  override fun onDestroy(){cancel?.cancel();super.onDestroy()}
  override fun onResume(){super.onResume();revision++}
- override fun onCreate(b:Bundle?){
-  super.onCreate(b);enableEdgeToEdge()
-  window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState);enableEdgeToEdge()
+  
   setContent{
    val vm:Hub=viewModel()
    val c by vm.settings.collectAsState()
@@ -96,6 +96,10 @@ class Main:ComponentActivity(){
    MaterialTheme(colorScheme=scheme){
     Surface(Modifier.fillMaxSize(),color=scheme.background){
      val page=vm.page
+     SideEffect {
+      if(c.on("lock")||page in listOf(4,5,9))window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+      else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+     }
      BackHandler(page!=0){vm.page=0}
      Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=18.dp)){
       Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -175,4 +179,7 @@ fun titles()=listOf("",tr("مختبر التأثير والستارة","Effect &
  }
  titles().forEachIndexed{i,t->if(i>0&&(i!=9||hasFace))ListItem(headlineContent={Text(t)},modifier=Modifier.fillMaxWidth().clickable{vm.page=i},trailingContent={Text(if(resources.configuration.layoutDirection==1)"‹" else "›")})}
 }
+
+
+
 

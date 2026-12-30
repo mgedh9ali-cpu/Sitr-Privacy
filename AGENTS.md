@@ -1,0 +1,1 @@
+Keep core independent of camera and network permissions. Keep notification text and image data out of persistent storage and logs. Run tests, lint, APK permission and signing checks. Document device and emulator evidence separately. Never commit signing keys.

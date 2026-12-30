@@ -39,6 +39,13 @@ class Shade:Service(),SensorEventListener{
  private val lp=LP(-1,-1,LP.TYPE_APPLICATION_OVERLAY,LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
  private val fp=LP(100,100,LP.TYPE_APPLICATION_OVERLAY,LP.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
  private var watching=false
+ private var lastNotice=-1
+ private val notifyChange=Runnable{
+  if(instance===this && status.value>=0){
+   lastNotice=status.value
+   getSystemService(NotificationManager::class.java).notify(7,notice(lastNotice));sync()
+  }
+ }
  private var low=false
  private var last=0L
  private var foreground:String?=null
@@ -114,13 +121,15 @@ class Shade:Service(),SensorEventListener{
     val old=lp.alpha;lp.alpha=alpha
     if(shade.parent==null)wm.addView(shade,lp) else if(old!=alpha)wm.updateViewLayout(shade,lp)
     if(c.on("float")&&!c.saving()){
+     val previousAlpha=fp.alpha
      fp.width=(resources.displayMetrics.density*c.v("size")).toInt();fp.height=fp.width;fp.alpha=c.v("opacity")/100f
-     if(handle.parent==null)wm.addView(handle,fp)else wm.updateViewLayout(handle,fp)
+     if(handle.parent==null)wm.addView(handle,fp)else if(!auto||fp.width!=handle.width||fp.alpha!=previousAlpha)wm.updateViewLayout(handle,fp)
     }else detach(handle)
    }else{detach(handle);detach(shade)}
    if(status.value!=level){
-    status.value=level;sync()
-    getSystemService(NotificationManager::class.java).notify(7,notice(level))
+    status.value=level
+    handler.removeCallbacks(notifyChange)
+    if(lastNotice<=0||level==0||c.on("panic"))notifyChange.run() else handler.postDelayed(notifyChange,150)
    }
    val delay=minOf(if(auto&&awake)2500L else Long.MAX_VALUE,if(remaining>0)remaining else Long.MAX_VALUE)
    if(delay!=Long.MAX_VALUE)handler.postDelayed(tick,delay)
@@ -129,7 +138,7 @@ class Shade:Service(),SensorEventListener{
  }
  private fun detach(v:View){if(v.parent!=null)runCatching{wm.removeViewImmediate(v)}}
  private fun finishShade(){
-  handler.removeCallbacks(tick)
+  handler.removeCallbacks(tick);handler.removeCallbacks(notifyChange)
   sensors.unregisterListener(this);watching=false
   detach(handle);detach(shade)
   status.value=-1;sync();stopSelf()
@@ -149,3 +158,6 @@ class Shade:Service(),SensorEventListener{
     addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,action(cmd)).build())
   }.build()
 }
+
+
+

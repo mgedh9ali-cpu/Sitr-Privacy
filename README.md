@@ -1,0 +1,17 @@
+# سِتر | Sitr Privacy
+
+تطبيق محلي لأندرويد 10 فأحدث. يخفف سطوع المحتوى بطبقة برمجية ويتيح فتحة قراءة قابلة للتحريك. نسبة القوة تخص التأثير وحده. لا يتغيّر اتجاه ضوء البكسلات كما في [عتاد سامسونج](https://www.samsung.com/us/support/answer/ANS10010349/). لا تعتمد عليه لإخفاء رمز سري أو إشعار أو نوافذ النظام. لا يقرأ الشاشة ولا يطلب إمكانية الوصول.
+
+## البدء
+1. ثبّت النسخة الأساسية com.sitr.privacy أو النسخة المستقلة com.sitr.privacy.face. لا تشغّل الطبقتين معاً. لكل نسخة إعداداتها.
+2. امنح إذن الظهور فوق التطبيقات. اسمح بإشعار التحكم لتتمكن من الإيقاف السريع. في HyperOS ابحث عن «الظهور فوق التطبيقات الأخرى» في الإعدادات ثم تحقق من صلاحيات النوافذ المنبثقة للتطبيق. راجع التشغيل التلقائي وقيود البطارية إذا تعطلت الجدولة فقط.
+3. افتح مختبر التأثير وجرب اللون والقوة وشكل الفتحة. للصورة الأفقية والعمودية قيم منفصلة. اختر القراءة وفعّل الزر العائم من إعدادات الطاقة للسحب فوق التطبيقات. الضغط عليه يوقف الكل بما في ذلك الجدول.
+4. من صفحة الاختصارات اطلب إضافة البلاطة على Android 13 فأحدث أو اسحب من أعلى الشاشة وافتح تحرير واختر الخصوصية أو الستارة أو الطوارئ أو الطاقة أو قواعد التطبيقات. في شاومي جرّب السحب من أعلى اليمين. يقرر المشغّل أحجام الويدجت وإمكان التثبيت.
+5. لإخفاء المعاينات استخدم إعدادات شاشة القفل والإشعارات العائمة. في [شاومي](https://www.mi.com/uk/support/article/KA-36454/) ابحث عن التطبيقات ← قفل التطبيقات ← إخفاء محتوى الإشعارات. التأجيل يدوي لمدة 15 دقيقة عبر وصول اختياري، بعد وصول التنبيه.
+6. لحماية تطبيقات محددة اختر الحزم وامنح وصول الاستخدام وفعّل القواعد. تتقدم الطوارئ على القواعد، وتتقدم القواعد على التعتيم اليدوي. عند المغادرة تعود الحالة الأساسية. قد يتأخر التبديل أو يخطئ مع تقسيم الشاشة. يوقف توفير الطاقة المراقبة والحساسات والكاميرا والزر العائم.
+7. تستخدم الجدولة الوقت المحلي وتنبيهات غير دقيقة. قد يتطلب التشغيل في الخلفية نقرة على إشعار. قد ترفض تطبيقات معينة اللمس عند وجود أي طبقة. عندها أوقف سِتر. في الوضع الاختياري يحتاج اكتشاف وجه ثانٍ موافقة لكل جلسة ويعمل فقط وصفحة التنبيه ظاهرة.
+
+## Android project
+Native Kotlin, Jetpack Compose Material 3, ViewModel, StateFlow and Preferences DataStore. Use JDK 17, SDK 36 and Build Tools 35.0.0. Run `./gradlew test lintRelease assembleRelease`. Run `./gradlew connectedCoreDebugAndroidTest` on an isolated device. Release builds are unsigned unless SITR_STORE points to a PKCS12 keystore with alias sitr and SITR_PASSWORD is available. Never commit those values. Configure SITR_KEY_BASE64 and SITR_PASSWORD as repository secrets before pushing release tags. The core flavor has no camera or face dependencies. Face bundles [ML Kit](https://developers.google.com/ml-kit/vision/face-detection/android) and CameraX for foreground-only processing.
+
+The OS can suppress overlays on sensitive screens. A software filter cannot limit viewing angles. Window opacity follows [Android touch limits](https://developer.android.com/about/versions/12/behavior-changes-all#untrusted-touch-events). The optional [notification listener](https://developer.android.com/reference/android/service/notification/NotificationListenerService) cannot prevent the first preview. Usage access is heuristic. Stop all cancels scheduled and manual sessions. Schedules are approximate. Diagnostic CPU time and PSS are process samples, not battery estimates.

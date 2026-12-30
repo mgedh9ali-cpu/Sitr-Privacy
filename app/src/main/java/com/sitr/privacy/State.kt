@@ -66,13 +66,16 @@ class Sitr:Application(){
   sync()
  }
 }
+private var writer:Job?=null
 fun change(delta:Config,remove:Set<String> = emptySet()){
  val next=config.value-remove+delta
  if(config.value==next)return
  config.value=next
- scope.launch { app.store.edit{it[stringPreferencesKey("state")]=next.json()} }
+ writer?.cancel()
+ writer=scope.launch { if(delta.keys.any{it.removePrefix("h.") in visual})delay(100)
+  runCatching { app.store.edit{it[stringPreferencesKey("state")]=next.json()} }.onFailure(::report) }
  Shade.instance?.refresh()
- sync()
+ if(delta.keys.any{it in listOf("save","auto","panic","mode","h.mode","lock")})sync()
 }
 fun set(k:String,n:Int)=change(mapOf(k to n))
 fun usage()=app.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
@@ -106,19 +109,23 @@ fun runCommand(a:String){
  when(a){
   "stop"->{change(mapOf("schedule" to 0,"auto" to 0,"manual" to 0,"panic" to 0,"until" to 0));plan();app.getSystemService(NotificationManager::class.java).cancel(8);return}
   "toggle"->return runCommand(if(Shade.instance!=null)"stop" else "start")
-  "save"->{set("save",1-c.v("save"));return}
-  "auto"->if(c.on("auto")) {set("auto",0);return} else if(!usage()||c.saving()||c.keys.none{it.startsWith("pkg:")})return openMain()
+  "save"->{if(c.on("lock"))return openMain();set("save",1-c.v("save"));return}
+  "auto"->if(c.on("lock"))return openMain() else if(c.on("auto")&&Shade.instance!=null) {set("auto",0);return} else if(!usage()||c.saving()||c.keys.none{it.startsWith("pkg:")})return openMain()
   "schedule"-> {set("schedule",1-c.v("schedule"));plan();return runCommand("clock")}
-  "clock"->{plan();Shade.instance?.refresh();if(!c.scheduled(LocalDateTime.now())||Shade.instance!=null)return}
+  "clock"->{plan();Shade.instance?.refresh()
+   if(!c.scheduled(LocalDateTime.now())){app.getSystemService(NotificationManager::class.java).cancel(8);return}
+   if(Shade.instance!=null)return
+  }
   "up","down","mode"->{
-   if(c.on("lock")||c.on("panic"))return openMain()
+   if(c.on("panic"))return runCommand("stop")
+   if(c.on("lock"))return openMain()
    if(a=="mode")set(key("mode"),(c.v(key("mode"))+1)%4)
    else set(k,(c.v(k)+if(a=="up")10 else -10).coerceIn(0,100))
    return
   }
  }
  if(!allowed()){if(a!="clock"&&a!="boot")openMain();return}
- if(a in listOf("read","max")&&c.on("lock"))return openMain()
+ if(a in listOf("read","max","auto","save")&&c.on("lock"))return openMain()
  val changes=when(a){
   "auto"->mapOf("auto" to 1)
   "clock","boot"->emptyMap()
@@ -137,4 +144,6 @@ fun runCommand(a:String){
  }
 }
 fun openMain(){runCatching{app.startActivity(Intent(app,Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+
+
 

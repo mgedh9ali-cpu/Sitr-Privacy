@@ -44,7 +44,7 @@ const val hasFace=true
  DisposableEffect(Unit){
   state=tr("بدء التشغيل","Starting")
   val detector=FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).build())
-  val future=ProcessCameraProvider.getInstance(this)
+  val future=ProcessCameraProvider.getInstance(this@Vision)
   var closed=false
   val analysis=ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
   var last=0L
@@ -68,3 +68,4 @@ const val hasFace=true
   onDispose{closed=true;analysis.clearAnalyzer();if(future.isDone)runCatching{future.get().unbind(analysis)};detector.close()}
  }
 }
+
