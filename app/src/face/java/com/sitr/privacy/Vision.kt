@@ -65,8 +65,6 @@ const val hasFace=true
    if(!closed)runCatching{future.get().bindToLifecycle(this@Vision,CameraSelector.DEFAULT_FRONT_CAMERA,analysis)}
     .onFailure{report(it);running=false}
   },mainExecutor)
-  onDispose{closed=true;analysis.clearAnalyzer();if(future.isDone)runCatching{future.get().unbind(analysis)};detector.close()}
+  onDispose{closed=true;analysis.clearAnalyzer();if(future.isDone)runCatching{future.get().unbind(analysis)}.exceptionOrNull()?.let(::report);detector.close()}
  }
 }
-
-

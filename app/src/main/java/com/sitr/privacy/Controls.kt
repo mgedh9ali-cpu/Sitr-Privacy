@@ -99,7 +99,7 @@ fun quick(a:String)=ShortcutInfo.Builder(app,a).setShortLabel(quickNames.getValu
  .setIcon(Icon.createWithResource(app,R.drawable.shield)).setIntent(Intent(app,Quick::class.java).setAction(a).putExtra("token",shortcutToken)).build()
 fun shortcuts(){
  val manager=app.getSystemService(ShortcutManager::class.java)
- runCatching{if(manager.dynamicShortcuts.isEmpty())manager.dynamicShortcuts=quickNames.keys.take(manager.maxShortcutCountPerActivity).map(::quick)}
+ runCatching{if(manager.dynamicShortcuts.isEmpty())manager.dynamicShortcuts=quickNames.keys.take(manager.maxShortcutCountPerActivity).map(::quick)}.exceptionOrNull()?.let(::report)
 }
 class Quick:Activity(){
  override fun onCreate(b:Bundle?){
@@ -119,8 +119,3 @@ class Inbox:NotificationListenerService(){
  fun entries()=runCatching{activeNotifications.orEmpty().filter{it.packageName!=packageName&&it.isClearable&&!it.isOngoing}
   .map{Triple(it.packageName,it.postTime,it.key)}}.getOrDefault(emptyList())
 }
-
-
-
-
-

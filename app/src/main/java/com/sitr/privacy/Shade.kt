@@ -17,7 +17,9 @@ class Shade:Service(),SensorEventListener{
  private val wm by lazy{getSystemService(WindowManager::class.java)}
  private val sensors by lazy{getSystemService(SensorManager::class.java)}
  private val shade by lazy{Filter(this)}
- private val handle by lazy{TextView(this).apply{
+ private class StopButton(context:Context):TextView(context){override fun performClick():Boolean=super.performClick()}
+ private val handle by lazy{StopButton(this).apply{
+  contentDescription=tr("إيقاف الكل","Stop all")
   text="×";textSize=25f;gravity=Gravity.CENTER;setTextColor(-1);setBackgroundColor(0xff234d86.toInt())
   setOnClickListener{runCommand("stop")}
   var x=0f;var y=0f;var dragged=false
@@ -27,7 +29,7 @@ class Shade:Service(),SensorEventListener{
     MotionEvent.ACTION_MOVE->if(kotlin.math.abs(e.rawX-x)+kotlin.math.abs(e.rawY-y)>8){
      dragged=true;fp.x+=(e.rawX-x).toInt();fp.y+=(e.rawY-y).toInt()
      x=e.rawX;y=e.rawY
-     runCatching{wm.updateViewLayout(v,fp)}
+     runCatching{wm.updateViewLayout(v,fp)}.exceptionOrNull()?.let(::report)
      if(config.value.v(key("mode"))==2&&!config.value.on("lock")){
       change(mapOf(key("x") to (x*100/shade.width).toInt().coerceIn(0,100),key("y") to (y*100/shade.height).toInt().coerceIn(0,100)))
      }
@@ -136,7 +138,7 @@ class Shade:Service(),SensorEventListener{
    elapsed=(SystemClock.elapsedRealtimeNanos()-started)/1000
   }catch(e:RuntimeException){report(e);finishShade()}
  }
- private fun detach(v:View){if(v.parent!=null)runCatching{wm.removeViewImmediate(v)}}
+ private fun detach(v:View){if(v.parent!=null)runCatching{wm.removeViewImmediate(v)}.exceptionOrNull()?.let(::report)}
  private fun finishShade(){
   handler.removeCallbacks(tick);handler.removeCallbacks(notifyChange)
   sensors.unregisterListener(this);watching=false
@@ -158,7 +160,3 @@ class Shade:Service(),SensorEventListener{
     addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,action(cmd)).build())
   }.build()
 }
-
-
-
-

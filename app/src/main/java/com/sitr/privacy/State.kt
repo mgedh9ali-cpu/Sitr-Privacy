@@ -153,9 +153,4 @@ fun runCommand(a:String){
    .setSmallIcon(R.drawable.shield).setContentTitle(tr("اضغط لتشغيل سِتر","Tap to start Sitr")).setAutoCancel(true).setContentIntent(action("start")).build())
  }
 }
-fun openMain(){runCatching{app.startActivity(Intent(app,Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
-
-
-
-
-
+fun openMain(){runCatching{app.startActivity(Intent(app,Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}.exceptionOrNull()?.let(::report)}
