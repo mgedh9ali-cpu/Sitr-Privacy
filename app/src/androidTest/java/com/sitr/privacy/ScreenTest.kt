@@ -1,6 +1,5 @@
 package com.sitr.privacy
 import androidx.compose.ui.test.*
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
@@ -8,8 +7,13 @@ class ScreenTest {
  @get:Rule val ui=createAndroidComposeRule<Main>()
  @Test fun oneTileAndMinimalHome(){
   org.junit.Assert.assertEquals(1, tiles.size)
-  ui.onNodeWithText(advancedTitle()).assertExists()
+  ui.onNodeWithText(screenTitle()).assertExists()
+  ui.onNodeWithText(notificationTitle()).assertExists()
+  ui.onNodeWithText(addTileTitle()).assertExists()
+  ui.onNodeWithText(simpleSettingsTitle()).assertExists()
+  ui.onNodeWithText(advancedTitle()).assertDoesNotExist()
   ui.onNodeWithText(modeLabels()[1]).assertDoesNotExist()
+  ui.onAllNodes(hasClickAction()).assertCountEquals(4)
  }
  @Test fun normalCoversAllCorners(){
   ui.runOnIdle {
@@ -26,13 +30,8 @@ class ScreenTest {
    }
   }
  }
- @Test fun dashboardScreenshot(){
-  val shot = ui.onRoot().captureToImage()
-  org.junit.Assert.assertTrue(shot.width > 0 && shot.height > 0)
-  val pixels = shot.toPixelMap()
-  val colors = mutableSetOf<androidx.compose.ui.graphics.Color>()
-  for (x in 0 until shot.width step 10) for (y in 0 until shot.height step 10) colors.add(pixels[x,y])
-  org.junit.Assert.assertTrue(colors.size > 6)
+ @Test fun dashboardHasActivationButton(){
+  ui.onNodeWithText(tr("تفعيل الحماية", "Turn on")).assertExists()
  }
  @Test fun sidePixels(){
   ui.runOnIdle {
@@ -50,7 +49,7 @@ class ScreenTest {
   org.junit.Assume.assumeTrue(allowed())
   val old = config.value
   try {
-   ui.runOnIdle { change(focusPreset(1,horizontal())); runCommand("start") }
+   ui.runOnIdle { change(simpleScreenConfig(100) + ("seal" to 0)); runCommand("start") }
    ui.waitUntil(6000) { status.value == 100 }
    ui.runOnIdle { runCommand("stop") }
    ui.waitUntil(6000) { status.value == -1 && Shade.instance == null }
@@ -58,10 +57,22 @@ class ScreenTest {
    ui.runOnIdle { runCommand("stop"); change(old,config.value.keys) }
   }
  }
- @Test fun editorNavigation(){
-  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
-  ui.onNodeWithText(titles()[1]).performScrollTo().performClick()
-  ui.onNodeWithText(tr("مقارنة بلا تأثير","Compare original")).assertExists()
+ @Test fun solidCoverPausesInsideSitr(){
+  org.junit.Assume.assumeTrue(allowed())
+  val old = config.value
+  try {
+   ui.runOnIdle { change(simpleScreenConfig(70) + ("seal" to 1)); runCommand("start") }
+   ui.waitUntil(6000) { settingsOpen && Shade.instance != null && status.value == 0 }
+   ui.runOnIdle { runCommand("stop") }
+   ui.waitUntil(6000) { Shade.instance == null && status.value == -1 }
+  } finally {
+   ui.runOnIdle { runCommand("stop"); change(old,config.value.keys) }
+  }
+ }
+ @Test fun notificationsGoToSimpleSystemHelp(){
+  ui.onNodeWithText(notificationTitle()).performScrollTo().performClick()
+  ui.onNodeWithText(tr("فتح إعدادات الهاتف","Open phone settings")).assertExists()
+  ui.onNodeWithText(tr("منح الوصول أو سحبه", "Grant or revoke access")).assertDoesNotExist()
  }
  @Test fun importRejectsPrivilegeChangesAndNumericStrings(){
   for (json in listOf(
@@ -74,9 +85,9 @@ class ScreenTest {
   val safe = mapOf("level" to 70, "h.mode" to 2, "language" to 1)
   org.junit.Assert.assertEquals(safe,parse(safe.json(),true))
  }
- @Test fun selectReadingMode(){
-  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
-  ui.onNodeWithText(modeLabels()[2]).performScrollTo().performClick()
-  ui.runOnIdle { org.junit.Assert.assertEquals(2, config.value.v(key("mode"))) }
+ @Test fun settingsHasOneStrengthControl(){
+  ui.onNodeWithText(simpleSettingsTitle()).performScrollTo().performClick()
+  ui.onNodeWithText(tr("قوة التعتيم", "Dimming strength"), substring=true).assertExists()
+  ui.onNodeWithText(modeLabels()[2]).assertDoesNotExist()
  }
 }

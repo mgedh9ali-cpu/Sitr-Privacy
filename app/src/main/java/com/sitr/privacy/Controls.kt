@@ -51,7 +51,7 @@ class PrivacyTile : TileService() {
             state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             subtitle = when {
                 !enabled || status.value <= 0 -> null
-                config.value.on("seal") || config.value.on("panic") -> tr("حجب", "Block")
+                config.value.on("seal") -> tr("حجب", "Block")
                 else -> "${status.value}%"
             }
             updateTile()
@@ -118,49 +118,22 @@ class Wide : Panel()
 fun sync() {
     activeTiles.toList().forEach { it.render() }
     val m = AppWidgetManager.getInstance(app)
-    widgets.forEachIndexed { i, w ->
+    widgets.forEach { w ->
         val ids = m.getAppWidgetIds(ComponentName(app, w))
-        if (ids.isEmpty()) return@forEachIndexed
+        if (ids.isEmpty()) return@forEach
         val view = RemoteViews(app.packageName, R.layout.widget)
-        val level = status.value
-        val active = level >= 0
-        val title = when {
-            level > 0 -> "$level%"
-            level == 0 -> tr("إيقاف", "Stop")
-            else -> tr("تشغيل", "Start")
-        }
-        val powerColor = if (active) 0xFF35C98B.toInt() else 0xFF75B8FF.toInt()
-        val profilesPanel = i == 2 && config.value.on("profilePanel")
-        val texts = if (profilesPanel) listOf(title, tr("عمل","Work"), tr("منزل","Home"), tr("ليل","Night")) else listOf(title, "−", "+", tr("الوضع", "Mode"))
-        val descs = listOf(
-            if (active) tr("إيقاف سِتر", "Stop Sitr") else tr("تشغيل سِتر", "Start Sitr"),
-            tr("خفض القوة", "Decrease strength"),
-            tr("رفع القوة", "Increase strength"),
-            tr("تغيير الوضع", "Switch mode")
-        )
-        val cmds = if (profilesPanel) listOf("toggle","workProfile","homeProfile","nightProfile") else listOf("toggle", "down", "up", "mode")
-        val visibleCount = listOf(1, 3, 4)[i]
-        listOf(R.id.power, R.id.down, R.id.up, R.id.mode).forEachIndexed { j, id ->
-            view.setViewVisibility(id, if (j < visibleCount) View.VISIBLE else View.GONE)
-            view.setTextViewText(id, texts[j])
-            view.setContentDescription(id, if (profilesPanel && j > 0) texts[j] else descs[j])
-            if (j == 0) view.setTextColor(id, powerColor)
-            view.setOnClickPendingIntent(id, action(cmds[j]))
-        }
+        val active = status.value >= 0
+        view.setTextViewText(R.id.power, if (active) tr("إيقاف الحماية", "Turn off") else tr("تفعيل الحماية", "Turn on"))
+        view.setContentDescription(R.id.power, if (active) tr("إيقاف حماية الشاشة", "Turn off screen privacy") else tr("تفعيل حماية الشاشة", "Turn on screen privacy"))
+        view.setTextColor(R.id.power, if (active) 0xFF35C98B.toInt() else 0xFF75B8FF.toInt())
+        view.setOnClickPendingIntent(R.id.power, action("toggle"))
+        listOf(R.id.down, R.id.up, R.id.mode).forEach { view.setViewVisibility(it, View.GONE) }
         m.updateAppWidget(ids, view)
     }
 }
 
 val quickNames
-    get() = mapOf(
-        "start" to tr("تشغيل", "Start"),
-        "stop" to tr("إيقاف", "Stop"),
-        "quarter" to tr("15 دقيقة • بصمة", "15 min • biometric"),
-        "securePanic" to tr("طوارئ • بصمة", "Shield • biometric"),
-        "max" to tr("أقصى", "Max"),
-        "read" to tr("قراءة", "Read"),
-        "settings" to tr("الإعدادات", "Settings")
-    )
+    get() = mapOf("toggle" to tr("حماية الشاشة", "Screen privacy"))
 
 private val shortcutPrefs get() = app.getSharedPreferences("shortcuts", Context.MODE_PRIVATE)
 
@@ -184,11 +157,13 @@ fun shortcuts() {
 
 private fun refreshShortcuts() {
     val manager = app.getSystemService(ShortcutManager::class.java)
-    val lang = if (arabic()) "ar14" else "en14"
+    val lang = if (arabic()) "ar15" else "en15"
     val lastLang = shortcutPrefs.getString("lang", null)
     if (lastLang == lang) return
     runCatching {
         if (!manager.isRateLimitingActive) {
+            val obsolete = manager.pinnedShortcuts.map { it.id }.filterNot { it in quickNames }
+            if (obsolete.isNotEmpty()) manager.disableShortcuts(obsolete)
             manager.dynamicShortcuts = quickNames.keys.take(manager.maxShortcutCountPerActivity).map(::quick)
             shortcutPrefs.edit { putString("lang", lang) }
         }
@@ -196,46 +171,11 @@ private fun refreshShortcuts() {
 }
 
 class Quick : Activity() {
-    private val signal = android.os.CancellationSignal()
-
-    override fun onDestroy() {
-        signal.cancel()
-        super.onDestroy()
-    }
-
-    private fun confirmShortcut(a: String) {
-        val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
-            .setTitle(quickNames.getValue(a))
-            .setNegativeButton(tr("إلغاء", "Cancel"), mainExecutor) { _, _ -> finish() }
-        if (Build.VERSION.SDK_INT >= 30) prompt.setAllowedAuthenticators(
-            android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        prompt.build().authenticate(signal, mainExecutor,
-            object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
-                    if (!isFinishing && !isDestroyed) runCommand(if (a == "quarter") a else "panic")
-                    finish()
-                }
-                override fun onAuthenticationError(code: Int, message: CharSequence) {
-                    android.widget.Toast.makeText(this@Quick, message, android.widget.Toast.LENGTH_SHORT).show()
-                    finish()
-                }
-            })
-    }
-
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val a = intent.action
-        if (a != null && a in quickNames && intent.getStringExtra("token") == shortcutToken) {
-            when {
-                a == "settings" -> openMain()
-                a == "quarter" || a == "securePanic" -> {
-                    if (getSystemService(KeyguardManager::class.java).isDeviceLocked) return finish()
-                    confirmShortcut(a)
-                    return
-                }
-                a == "stop" || !getSystemService(KeyguardManager::class.java).isDeviceLocked -> runCommand(a)
-            }
-        }
+        if (a == "toggle" && intent.getStringExtra("token") == shortcutToken &&
+            !getSystemService(KeyguardManager::class.java).isDeviceLocked) runCommand(a)
         finish()
     }
 }

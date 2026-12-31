@@ -27,7 +27,7 @@ jobs:
             for apk in app/build/outputs/apk/"$flavor"/*/*.apk; do
               perms=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk")
               echo "$apk"
-              if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO|WAKE_LOCK)|com\.google\.android\.gms\.permission\.AD_ID' <<< "$perms"; then
+              if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO|WAKE_LOCK|PACKAGE_USAGE_STATS|RECEIVE_BOOT_COMPLETED)|com\.google\.android\.gms\.permission\.AD_ID' <<< "$perms"; then
                 echo "::error::Unexpected permission in $apk"
                 exit 1
               fi

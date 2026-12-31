@@ -148,6 +148,40 @@ class RulesTest {
     }
 
     @Test
+    fun simplePrivacyMigrationDisablesHiddenAutomation() {
+        val legacy = mapOf("level" to 90, "h.level" to 20, "mode" to 1,
+            "h.mode" to 2, "schedule" to 1, "auto" to 1, "float" to 1,
+            "stats" to 1, "panic" to 1, "manual" to 1, "lock" to 1, "seal" to 1)
+        val migrated = migrateSimpleUi(legacy)
+        for (orientation in listOf(false, true)) {
+            val style = migrated.visualAt(orientation)
+            assertEquals(0, style.v("mode"))
+            assertEquals(90, style.v("level"))
+            assertEquals(0, style.v("color"))
+            assertTrue(style.on("boost"))
+        }
+        for (key in listOf("schedule", "auto", "float", "stats", "panic", "manual", "events", "boot")) {
+            assertFalse(migrated.on(key))
+        }
+        assertTrue(migrated.on("lock"))
+        assertTrue(migrated.on("seal"))
+        assertTrue(migrated.on("resume"))
+        assertEquals(migrated, migrateSimpleUi(migrated))
+        assertEquals(65, simpleLevel(emptyMap()))
+    }
+
+    @Test
+    fun simplePrivacyStrengthIsBoundedInBothOrientations() {
+        for (input in listOf(-1, 45, 100, 101)) {
+            val style = simpleScreenConfig(input)
+            assertEquals(input.coerceIn(1, 100), style.v("level"))
+            assertEquals(style.v("level"), style.v("h.level"))
+            assertEquals(0, style.v("mode"))
+            assertEquals(0, style.v("h.mode"))
+        }
+    }
+
+    @Test
     fun countdownFormatting() {
         assertEquals("00:00", formatRemaining(0L))
         assertEquals("00:01", formatRemaining(1L))
