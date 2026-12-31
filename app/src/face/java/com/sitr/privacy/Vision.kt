@@ -114,11 +114,17 @@ fun Main.Vision(saving: Boolean) {
 
     DisposableEffect(Unit) {
         state = tr("بدء التشغيل", "Starting")
-        val detector = FaceDetection.getClient(
+        val detector = try {
+            FaceDetection.getClient(
             FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .build()
-        )
+            )
+        } catch (failure: RuntimeException) {
+            report(failure)
+            running = false
+            return@DisposableEffect onDispose { }
+        }
         val analyzerExecutor = Executors.newSingleThreadExecutor()
         val future = ProcessCameraProvider.getInstance(this@Vision)
         val closed = AtomicBoolean(false)

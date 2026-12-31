@@ -18,7 +18,7 @@ android {
  flavorDimensions += 'vision'
  productFlavors {
   core { dimension = 'vision' }
-  face { dimension = 'vision'; applicationIdSuffix = '.face' }
+  face { dimension = 'vision'; applicationIdSuffix = '.face'; proguardFile 'face-rules.pro' }
  }
  signingConfigs {
   if (System.getenv('SITR_STORE')) {
