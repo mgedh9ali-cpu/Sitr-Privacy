@@ -1,3 +1,10 @@
+# 1.4.0 (5)
+
+- Clear-center edge rendering, cached paint inputs, optional ambient bands and 800 ms fade.
+- Opt-in window signals with no window-content capability, no fallback polling, and explicit screen-off gating.
+- Multi-window schedules, opt-in weekly durations, protected launcher actions, widget profiles and Koin core.
+- Added rendering pixel assertions, dashboard screenshot smoke test, scheduling and service tests. Grant overlay access only on an isolated test device for the service test.
+
 # 1.3.0 (4)
 
 - Added opt-in stronger dimming per orientation, dark, edge and narrow reading presets, and larger Arabic dashboard controls. Emergency mode uses the strongest bounded setting.

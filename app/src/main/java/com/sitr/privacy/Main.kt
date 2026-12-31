@@ -21,6 +21,8 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.animation.AnimatedContent
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -370,7 +372,9 @@ class Main : ComponentActivity() {
                                     AnimatedContent(
                                         targetState = page,
                                         modifier = Modifier.weight(1f),
-                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                        transitionSpec = {
+                                            (fadeIn() + androidx.compose.animation.slideInVertically { it / 20 }) togetherWith fadeOut()
+                                        },
                                         label = "page"
                                     ) { activePage ->
                                         Column(
@@ -386,7 +390,7 @@ class Main : ComponentActivity() {
                                                 3 -> Scheduling(c, revision)
                                                 4 -> Applications(c, revision)
                                                 5 -> InboxPage(revision)
-                                                6 -> Integration()
+                                                6 -> Integration(c)
                                                 7 -> Diagnostics(c, level, revision)
                                                 8 -> Preferences(c)
                                                 9 -> Vision(c.saving())
@@ -481,12 +485,15 @@ fun rememberRemainingMs(): Long {
     var remaining by remember(target) {
         mutableLongStateOf(if (target > 0L) (target - System.currentTimeMillis()).coerceAtLeast(0L) else 0L)
     }
-    LaunchedEffect(target) {
-        while (target > 0L) {
-            val left = (target - System.currentTimeMillis()).coerceAtLeast(0L)
-            remaining = left
-            if (left == 0L) break
-            delay(1000L)
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(target, owner) {
+        if (target > 0L) owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                val left = (target - System.currentTimeMillis()).coerceAtLeast(0L)
+                remaining = left
+                if (left == 0L) break
+                delay(1000L)
+            }
         }
     }
     return remaining
@@ -554,7 +561,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                 Modifier
                     .size(108.dp)
                     .clip(CircleShape)
-                    .border(2.dp, hue.copy(alpha=.3f), CircleShape)
+                    .border(2.dp, Color(0xffD8AC51), CircleShape)
                     .background(hue.copy(alpha = if (on) .14f else .08f), CircleShape)
                     .semantics { contentDescription = toggleDesc }
                     .clickable(role = Role.Button) {
@@ -590,6 +597,11 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                 color = hue
             )
             Choice(modeLabels(), c.v(key("mode"))) { set(key("mode"), it) }
+            if (c.v(key("mode")) == 1) {
+                TextButton({ change(focusPreset(1, horizontal())) }) {
+                    Text(tr("حواف داكنة • وسط صافٍ", "Dark sides • clear center"))
+                }
+            }
             Slide(tr("قوة التأثير", "Effect strength"), c.v(key("level"))) { set(key("level"), it) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (n in 0..100 step 20) {
@@ -618,7 +630,8 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
-            Text(tr("طوارئ • أقصى تعتيم", "Emergency • Maximum dimming"))
+            Icon(painterResource(R.drawable.shield), null, Modifier.size(22.dp))
+            Text(tr("طوارئ • أقصى تعتيم", "Emergency • Maximum dimming"), Modifier.padding(horizontal = 8.dp))
         }
     }
 

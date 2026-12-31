@@ -63,15 +63,26 @@ fun Main.Applications(c: Config, revision: Int) {
     Overlay()
     Note(
         tr(
-            "وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 2.5 ثانية أثناء نشاط الشاشة. قد يتأخر أو يخطئ مع النوافذ المتعددة. لا نحفظ سجل الاستخدام.",
-            "Usage access estimates the foreground app every 2.5 seconds with screen on. Switching may lag or be inaccurate in split screen. No usage history is stored."
+            "وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 2.5 ثانية أثناء نشاط الشاشة. قد يتأخر أو يخطئ مع النوافذ المتعددة. لا نحفظ تسلسل الاستخدام. إحصائيات المدة اختيارية.",
+            "Usage access estimates the foreground app every 2.5 seconds with screen on. Switching may lag or be inaccurate in split screen. Optional statistics only store durations."
         )
     )
-    if (!usage()) {
+    val connected by WindowSignals.connected.collectAsState()
+    Note(tr("اختياري: تستخدم خدمة إمكانية الوصول اسم حزمة النافذة عند تغيّرها بدل الاستطلاع. لا تقرأ الشاشة أو تنفّذ إيماءات. قد يخطئ الكشف في النوافذ المتعددة. يمكنك تعطيل الخدمة من إعدادات النظام.",
+        "Optional accessibility service uses window package changes instead of polling. No screen reading or gestures. Multi-window detection can be inaccurate. Disable the service in system settings."))
+    Toggle(tr("استخدام أحداث النوافذ", "Use window events"), c.on("events")) {
+        set("events", if (it) 1 else 0)
+        if (it && !connected) go(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    }
+    if (c.on("events") || connected) {
+        Act(if (connected) tr("الخدمة متصلة • إدارة الإذن", "Connected • manage permission")
+            else tr("تفعيل خدمة سِتر", "Enable Sitr service")) { go(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+    }
+    if (!usage() && !c.on("events")) {
         Act(tr("منح وصول الاستخدام", "Grant usage access")) {
             go(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         }
-    } else if (allowed() && !c.saving() && c.keys.any { it.startsWith("pkg:") }) {
+    } else if (usage() && allowed() && !c.saving() && c.keys.any { it.startsWith("pkg:") }) {
         Toggle(tr("تشغيل قواعد التطبيقات", "Run app rules"), c.on("auto") && Shade.instance != null) {
             if (it && Shade.instance == null) set("auto", 0)
             runCommand("auto")
@@ -237,7 +248,7 @@ fun Main.InboxPage(revision: Int) {
 }
 
 @Composable
-fun Main.Integration() {
+fun Main.Integration(c: Config) {
     Note(
         tr(
             "اسحب لوحة التحكم وافتح تحرير، ثم اسحب بلاطة سِتر إلى الأعلى. في شاومي افتح مركز التحكم من اليمين. الضغط المطوّل يفتح الإعدادات حيث يدعم النظام ذلك.",
@@ -267,6 +278,10 @@ fun Main.Integration() {
         }
     }
     Label(tr("الويدجت", "Widgets"))
+    Toggle(tr("ملفات العمل والمنزل والليل في ويدجت 4×1", "Work, home and night on 4×1 widget"), c.on("profilePanel")) {
+        set("profilePanel", if (it) 1 else 0)
+        sync()
+    }
     val aw = AppWidgetManager.getInstance(this)
     if (aw.isRequestPinAppWidgetSupported) {
         widgets.forEachIndexed { i, w ->
@@ -278,6 +293,8 @@ fun Main.Integration() {
         Note(tr("استخدم قائمة الويدجت في الشاشة الرئيسية", "Use the launcher widget picker"))
     }
     Label(tr("الاختصارات", "Shortcuts"))
+    Note(tr("يتطلب اختصارا 15 دقيقة والطوارئ تحققًا بيومتريًا يحدده الجهاز. زر الطوارئ داخل التطبيق فوري.",
+        "The 15-minute and protected emergency shortcuts require device biometrics. In-app emergency is immediate."))
     val shortcuts = getSystemService(ShortcutManager::class.java)
     if (shortcuts.isRequestPinShortcutSupported) {
         quickNames.forEach { (a, s) ->
@@ -353,9 +370,13 @@ fun Main.Preferences(c: Config) {
             "Disables app polling, light sensor, floating control and camera. Restart stopped monitoring manually. System power saver also applies."
         )
     )
+    Toggle(tr("ظهور تدريجي • 0.8 ثانية", "Fade in • 0.8 s"), c.on("fade")) { flip("fade", it) }
     Toggle(tr("استئناف بعد فتح الشاشة", "Resume after unlock"), c.on("resume")) { flip("resume", it) }
     if (getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_LIGHT) != null) {
-        Toggle(tr("خفض القوة للنصف في الظلام", "Halve effect in low light"), c.on("light")) { flip("light", it) }
+        Toggle(tr("القراءة الذكية • حسب الإضاءة", "Smart reading • adaptive strength"), c.on("smart")) { flip("smart", it) }
+        if (c.on("smart")) Note(tr("تتدرّج القوة من 15 إلى 80 حسب الضوء أثناء التشغيل اليدوي. يتوقف الحسّاس في وضع التوفير.",
+            "Manual sessions adapt from 15 to 80 with ambient light. Power saving stops the sensor."))
+        else Toggle(tr("خفض القوة للنصف في الظلام", "Halve effect in low light"), c.on("light")) { flip("light", it) }
     }
     Toggle(
         tr("زر عائم • اسحب للتحريك واضغط للإيقاف", "Floating control • drag to move, tap to stop"),
@@ -393,6 +414,20 @@ fun Main.Diagnostics(c: Config, level: Int, revision: Int) {
     val lastElapsed by Shade.elapsedFlow.collectAsState()
     val remainingMs = rememberRemainingMs()
 
+    Shade.instance?.let { service ->
+        Text(tr("استعلامات الاستخدام في الجلسة • ", "Session usage queries • ") + service.usageQueries)
+    }
+    Label(tr("هذا الأسبوع", "This week"))
+    Note(tr("اختياري: تُحفظ المدة الإجمالية وأوقات القواعد حسب اسم الحزمة محليًا. التعطيل يمسحها. لا نقيس وفورات البطارية.",
+        "Optional local totals by package and dimming duration. Disabling clears them. Battery savings are not measured."))
+    Toggle(tr("إحصائيات محلية", "Local statistics"), c.on("stats")) { set("stats", if (it) 1 else 0) }
+    if (c.on("stats")) {
+        val totals = weekly.snapshot()
+        Text(tr("مدة التعتيم • ", "Dimmed • ") + formatRemaining(totals["total"] ?: 0L))
+        totals.filterKeys { it != "total" }.entries.sortedByDescending { it.value }.take(3).forEach {
+            Text(it.key + " • " + formatRemaining(it.value))
+        }
+    }
     val restricted = remember(revision) { getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted }
     Note(if (restricted) tr("النظام يقيّد عمل التطبيق في الخلفية", "System background restriction active")
         else tr("لا يُبلغ النظام عن تقييد الخلفية", "No background restriction reported by Android"))

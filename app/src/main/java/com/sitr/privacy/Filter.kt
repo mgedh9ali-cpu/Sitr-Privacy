@@ -29,7 +29,7 @@ class Filter(context: Context) : View(context) {
     private val edgeShaders = arrayOfNulls<LinearGradient>(4)
     private var shaderWidth = -1
     private var shaderHeight = -1
-    private var shaderStyle: Config? = null
+    private var shaderStyle: List<Int>? = null
     private var cachedColor = 0
     private var cachedEdgeW = 0f
     private var cachedEdgeH = 0f
@@ -54,19 +54,19 @@ class Filter(context: Context) : View(context) {
     }
 
     private fun ensureEdgeShaders(c: Config, w: Int, h: Int) {
-        if (shaderWidth == w && shaderHeight == h && shaderStyle == c) return
+        if (shaderWidth == w && shaderHeight == h && shaderStyle == c.edgeSignature()) return
         shaderWidth = w
         shaderHeight = h
-        shaderStyle = c
+        shaderStyle = c.edgeSignature()
         val color = resolveColor(c)
         cachedColor = color
         val rgb = color and 0xffffff
         val wf = w.toFloat()
         val hf = h.toFloat()
-        val span = c.v("edge") / 200f
+        val span = edgeSpan(c.v("edge"))
         cachedEdgeW = wf * span
         cachedEdgeH = hf * span
-        val midStop = ((100 - c.v("soft")) * .0099f).coerceIn(0.001f, 0.999f)
+        val midStop = (1f - c.v("soft") * .007f).coerceIn(0.001f, 0.999f)
         val stops = floatArrayOf(0f, midStop, 1f)
 
         fun build(key: String, x0: Float, y0: Float, x1: Float, y1: Float): LinearGradient? {
@@ -112,8 +112,6 @@ class Filter(context: Context) : View(context) {
             1 -> {
                 ensureEdgeShaders(c, width, height)
                 paint.color = cachedColor
-                paint.alpha = 36
-                canvas.drawPaint(paint)
                 paint.alpha = 255
 
                 edgeShaders[0]?.let {

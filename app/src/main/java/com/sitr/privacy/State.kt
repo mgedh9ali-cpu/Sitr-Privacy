@@ -39,7 +39,8 @@ private val pkgRuleRegex = Regex("pkg:[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+")
 private val profileRuleRegex = Regex("p[0-5]\\..+")
 private val syncKeys = setOf("save", "auto", "panic", "mode", "h.mode", "lock", "schedule")
 
-lateinit var app: Sitr
+val app: Sitr by lazy { org.koin.core.context.GlobalContext.get().get<Sitr>() }
+val weekly: Weekly by lazy { org.koin.core.context.GlobalContext.get().get<Weekly>() }
 
 fun arabic(): Boolean = when (config.value.v("language")) {
     1 -> true
@@ -54,8 +55,11 @@ fun tr(ar: String, en: String): String = if (arabic()) ar else en
 
 val defaults = mapOf(
     "level" to 40, "x" to 50, "y" to 50, "width" to 80, "height" to 26,
-    "edge" to 40, "left" to 70, "right" to 70, "top" to 0, "bottom" to 0, "soft" to 80,
-    "end" to 1020, "start" to 540, "days" to 127, "size" to 46, "opacity" to 85, "duration" to 15
+    "edge" to 92, "left" to 100, "right" to 100, "top" to 0, "bottom" to 0, "soft" to 80,
+    "end" to 1020, "start" to 540, "days" to 127, "size" to 46, "opacity" to 85, "duration" to 15,
+    "workLevel" to 60, "workMode" to 1, "nightLevel" to 80, "nightMode" to 2,
+    "nightStart" to 1320, "nightEnd" to 360, "prayerStart" to 720, "prayerEnd" to 740,
+    "prayerMode" to 0, "prayerLevel" to 70
 )
 
 val profiles = listOf(40 to 0, 20 to 0, 80 to 1, 60 to 2, 35 to 3, 90 to 1)
@@ -69,8 +73,8 @@ fun focusPreset(mode: Int, landscape: Boolean): Config {
     val prefix = if (landscape) "h." else ""
     return mapOf(
         "mode" to mode, "level" to (if (mode == 0) 85 else 100), "boost" to 1,
-        "color" to 0, "warm" to 0, "edge" to 68, "soft" to 64,
-        "left" to 100, "right" to 100, "top" to 45, "bottom" to 45,
+        "color" to 0, "warm" to 0, "edge" to 100, "soft" to 45,
+        "left" to 100, "right" to 100, "top" to 0, "bottom" to 0,
         "width" to 92, "height" to (if (landscape) 14 else 7),
         "shape" to 0, "x" to 50, "y" to 50
     ).mapKeys { prefix + it.key }
@@ -93,6 +97,18 @@ val rules = buildMap<String, IntRange> {
         }
     }
     for (k in listOf("save", "light", "float", "resume", "boot", "dynamic", "buzz")) put(k, 0..1)
+    for (id in listOf("work", "night", "prayer")) {
+        put(id + "Level", 1..100)
+        put(id + "Mode", 0..3)
+        put(id, 0..1)
+        if (id != "work") {
+            put(id + "Start", 0..1439)
+            put(id + "End", 0..1439)
+        }
+    }
+    put("skipWork", 0..1)
+    put("smart", 0..1)
+    put("fade", 0..1)
     put("size", 32..80)
     put("opacity", 30..100)
     put("theme", 0..3)
@@ -164,7 +180,12 @@ fun report(t: Throwable) {
 class Sitr : Application() {
     override fun onCreate() {
         super.onCreate()
-        app = this
+        org.koin.core.context.startKoin {
+            modules(org.koin.dsl.module {
+                single { this@Sitr }
+                single { Weekly(get<Sitr>()) }
+            })
+        }
         runBlocking {
             runCatching {
                 val prefs = store.data.first()
@@ -218,6 +239,10 @@ fun setUntil(epochMs: Long) {
 fun change(delta: Config, remove: Set<String> = emptySet()) {
     val next = config.value - remove + delta
     if (config.value == next) return
+    if (config.value.on("stats") && !next.on("stats")) {
+        weekly.update(false, null)
+        weekly.clear()
+    }
     config.value = next
     val isPureVisualEdit = remove.isEmpty() && delta.isNotEmpty() &&
         delta.keys.all { it.removePrefix("h.") in visual }
@@ -231,6 +256,7 @@ fun change(delta: Config, remove: Set<String> = emptySet()) {
 fun set(k: String, n: Int) = change(mapOf(k to n))
 
 fun usage(): Boolean {
+    if (config.value.on("events")) return WindowSignals.connected.value
     val ops = app.getSystemService(AppOpsManager::class.java)
     if (Build.VERSION.SDK_INT >= 36) {
         return ops.checkOpNoThrow(
@@ -247,7 +273,7 @@ fun allowed() = Settings.canDrawOverlays(app)
 
 fun Config.saving() = on("save") || app.getSystemService(PowerManager::class.java).isPowerSaveMode
 
-fun Config.scheduled(now: LocalDateTime): Boolean {
+internal fun Config.inWindow(now: LocalDateTime): Boolean {
     val minute = now.hour * 60 + now.minute
     val from = v("start")
     val to = v("end")
@@ -260,7 +286,7 @@ fun Config.scheduled(now: LocalDateTime): Boolean {
  * Returns the next enabled schedule start or end transition strictly after [now].
  * Only schedules transitions that belong to days selected in the `days` bitmask.
  */
-fun nextScheduleTransition(c: Config, now: ZonedDateTime): ZonedDateTime? {
+internal fun windowTransition(c: Config, now: ZonedDateTime): ZonedDateTime? {
     if (!c.on("schedule")) return null
     val daysMask = c.v("days")
     if (daysMask == 0) return null
@@ -344,6 +370,12 @@ fun runCommand(a: String) {
             }
             if (Shade.instance != null) return
         }
+        "homeProfile", "nightProfile", "workProfile" -> {
+            if (c.on("lock")) return openMain()
+            val index = when (a) { "homeProfile" -> 1; "nightProfile" -> 4; else -> 0 }
+            change(c.profile(index))
+            return
+        }
         "up", "down", "mode" -> {
             if (c.on("panic")) return runCommand("stop")
             if (c.on("lock")) return openMain()
@@ -365,7 +397,7 @@ fun runCommand(a: String) {
             mapOf("panic" to 1, "manual" to 1)
         }
         else -> {
-            untilMs.value = if (a == "timer") System.currentTimeMillis() + c.v("duration") * 60_000L else 0L
+            untilMs.value = if (a == "quarter") System.currentTimeMillis() + 900_000L else if (a == "timer") System.currentTimeMillis() + c.v("duration") * 60_000L else 0L
             mapOf("manual" to 1, "panic" to 0) +
                 (if (a == "read") mapOf(key("mode") to 2)
                 else if (a == "max") mapOf(k to 100, key("mode") to 0)

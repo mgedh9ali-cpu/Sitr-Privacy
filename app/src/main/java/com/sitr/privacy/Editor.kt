@@ -220,13 +220,7 @@ fun Main.ProfilesPage(c: Config) {
     )
     names.forEachIndexed { i, n ->
         val prefix = "p$i."
-        val values = (visual + visual.map { "h.$it" }).associateWith { k ->
-            c[prefix + k] ?: when (k.removePrefix("h.")) {
-                "level" -> profiles[i].first
-                "mode" -> profiles[i].second
-                else -> emptyMap<String, Int>().v(k)
-            }
-        }
+        val values = c.profile(i)
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val modeName = modeLabels().getOrElse(values.v(key("mode"))) { "" }
@@ -264,7 +258,11 @@ fun Main.Scheduling(c: Config, revision: Int) {
     Slide(tr("مدة مخصصة", "Custom duration"), c.v("duration"), 1..1440) { set("duration", it) }
     if (allowed()) Act(tr("تشغيل مؤقت", "Start timed session")) { runCommand("timer") }
 
-    Label(tr("جدول أسبوعي", "Weekly schedule"))
+    Label(tr("جدول العمل الأسبوعي", "Weekly work schedule"))
+    Toggle(tr("تضمين فترة العمل", "Include work period"), !c.on("skipWork")) {
+        set("skipWork", if (it) 0 else 1)
+        runCommand("clock")
+    }
     Note(
         tr(
             "قد يؤخر النظام الموعد أو يطلب نقرة عبر الإشعار. الإيقاف الشامل يلغي الجدول. أيام الأسبوع تبدأ بالاثنين.",
@@ -312,7 +310,8 @@ fun Main.Scheduling(c: Config, revision: Int) {
             )
         }
     }
-    if (allowed()) Toggle(tr("الجدولة", "Schedule"), c.on("schedule")) { runCommand("schedule") }
+    ScheduleOptions(c)
+    if (allowed()) Toggle(tr("تشغيل الجداول", "Schedule"), c.on("schedule")) { runCommand("schedule") }
     Toggle(tr("محاولة استعادة الجلسة بعد الإقلاع", "Try resuming session at boot"), c.on("boot")) {
         set("boot", if (it) 1 else 0)
     }

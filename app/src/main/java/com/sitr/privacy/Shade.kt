@@ -147,6 +147,19 @@ class Shade : Service(), SensorEventListener {
     private var lastNoticeLevel = -1
     private var lastNoticeMinute = -1L
     private var low = false
+    private var adaptive = 40
+    private var screenOff = false
+    var acceptSignals = false
+        private set
+    private var signalPackage: String? = null
+
+    fun windowChanged(name: String) {
+        if (!acceptSignals || signalPackage == name) return
+        signalPackage = name
+        refresh()
+    }
+    var usageQueries = 0
+        private set
     private var nextQuery = 0L
     private var lastEventTime = 0L
     private var foreground: String? = null
@@ -165,6 +178,10 @@ class Shade : Service(), SensorEventListener {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOff = true
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> screenOff = false
+            }
             if (i.action == Intent.ACTION_SCREEN_OFF && !config.value.on("resume")) {
                 runCommand("stop")
             } else {
@@ -226,6 +243,18 @@ class Shade : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(e: SensorEvent) {
+        if (!watching) return
+        if (config.value.on("smart")) {
+            val lux = e.values[0]
+            val target = ambientLevel(lux)
+            if (target > adaptive && ambientLevel(lux * .9f) == adaptive) return
+            if (target < adaptive && ambientLevel(lux * 1.1f) == adaptive) return
+            if (target != adaptive) {
+                adaptive = target
+                refresh()
+            }
+            return
+        }
         val dim = e.values[0] < if (low) 35f else 15f
         if (low != dim) {
             low = dim
@@ -242,6 +271,7 @@ class Shade : Service(), SensorEventListener {
         val usm = getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
         val windowStart = if (lastEventTime == 0L) now - 600_000L else (lastEventTime - 1500L).coerceAtLeast(0L)
+        usageQueries++
         val events = usm.queryEvents(windowStart, now)
         if (events != null) {
             val e = UsageEvents.Event()
@@ -278,23 +308,29 @@ class Shade : Service(), SensorEventListener {
                 change(mapOf("manual" to 0, "panic" to 0))
                 return
             }
-            val awake = getSystemService(PowerManager::class.java).isInteractive &&
+            val awake = !screenOff && getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isDeviceLocked
             val saving = c.saving()
             val auto = !c.on("panic") && c.on("auto") && !saving && usage() && c.keys.any { it.startsWith("pkg:") }
-            val manual = c.on("manual") || c.scheduled(LocalDateTime.now())
+            val slot = if (c.on("manual")) null else c.activeWindow(LocalDateTime.now())
+            val custom = slot != null && c.on(slot)
+            val manual = c.on("manual") || slot != null
             if (!allowed() || (!manual && !auto)) {
                 finishShade()
                 return
             }
-            val specific = if (awake && auto) {
+            acceptSignals = auto && awake && c.on("events")
+            if (!acceptSignals) signalPackage = null
+            val poll = awake && auto && !acceptSignals
+            val specific = if (poll) {
                 c["pkg:" + query()]
             } else {
                 lastEventTime = 0L
                 foreground = null
-                null
+                signalPackage?.let { c["pkg:$it"] }
             }
-            val light = awake && manual && specific == null && c.on("light") && !saving && !c.on("panic")
+            val light = awake && manual && !custom && specific == null && (c.on("light") || c.on("smart")) &&
+                !saving && !c.on("panic") && sensors.getDefaultSensor(Sensor.TYPE_LIGHT) != null
             if (light != watching) {
                 if (light) {
                     sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
@@ -311,17 +347,34 @@ class Shade : Service(), SensorEventListener {
                 c.on("panic") -> 100
                 specific != null -> specific
                 !manual -> 0
+                custom -> c.v(slot + "Level")
+                light && c.on("smart") -> adaptive
                 light && low -> c.v("level") / 2
                 else -> c.v("level")
             }
+            if (c.on("stats")) weekly.update(level > 0, if (specific != null) signalPackage ?: foreground else null)
             if (level > 0) {
-                shade.style = if (c.on("panic")) mapOf("color" to 0, "mode" to 0) else c
+                shade.style = when {
+                    c.on("panic") -> mapOf("color" to 0, "mode" to 0)
+                    custom && specific == null -> c + ("mode" to c.v(slot + "Mode"))
+                    else -> c
+                }
                 val alpha = strength(level, cap(), c.on("boost") || c.on("panic"))
                 val old = lp.alpha
                 lp.alpha = alpha
-                if (shade.parent == null) wm.addView(shade, lp)
+                if (shade.parent == null) {
+                    val animate = c.on("fade") && !saving && !c.on("panic") && specific == null
+                    shade.alpha = if (animate) 0f else 1f
+                    wm.addView(shade, lp)
+                    if (animate) shade.animate().alpha(1f).setDuration(800)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }
                 else if (old != alpha) wm.updateViewLayout(shade, lp)
 
+                if (c.on("panic") || saving || specific != null || !c.on("fade")) {
+                    shade.animate().cancel()
+                    shade.alpha = 1f
+                }
                 if (c.on("float") && !saving) {
                     val prevAlpha = fp.alpha
                     val prevWidth = fp.width
@@ -357,7 +410,7 @@ class Shade : Service(), SensorEventListener {
             }
 
             val timerTick = if (remaining > 0L) minOf(remaining, (remaining - 1L) % 60_000L + 1L) else Long.MAX_VALUE
-            val delay = minOf(if (auto && awake) (nextQuery - SystemClock.elapsedRealtime()).coerceAtLeast(100L) else Long.MAX_VALUE, timerTick)
+            val delay = minOf(if (poll) (nextQuery - SystemClock.elapsedRealtime()).coerceAtLeast(100L) else Long.MAX_VALUE, timerTick)
             if (delay != Long.MAX_VALUE) handler.postDelayed(tick, delay)
 
             elapsed = (SystemClock.elapsedRealtimeNanos() - started) / 1000
@@ -369,6 +422,7 @@ class Shade : Service(), SensorEventListener {
     }
 
     private fun detach(v: View) {
+        if (v === shade && v.parent != null) v.animate().cancel()
         if (v.parent != null) runCatching { wm.removeViewImmediate(v) }.onFailure(::report)
     }
 
@@ -377,6 +431,8 @@ class Shade : Service(), SensorEventListener {
         handler.removeCallbacks(notifyChange)
         sensors.unregisterListener(this)
         watching = false
+        acceptSignals = false
+        signalPackage = null
         detach(handle)
         detach(shade)
         status.value = -1
@@ -385,6 +441,7 @@ class Shade : Service(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        if (config.value.on("stats")) weekly.update(false, null)
         instance = null
         handler.removeCallbacksAndMessages(null)
         sensors.unregisterListener(this)

@@ -1,10 +1,43 @@
 package com.sitr.privacy
 import androidx.compose.ui.test.*
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
 class ScreenTest {
  @get:Rule val ui=createAndroidComposeRule<Main>()
+ @Test fun dashboardScreenshot(){
+  val shot = ui.onRoot().captureToImage()
+  org.junit.Assert.assertTrue(shot.width > 0 && shot.height > 0)
+  val pixels = shot.toPixelMap()
+  val colors = mutableSetOf<androidx.compose.ui.graphics.Color>()
+  for (x in 0 until shot.width step 10) for (y in 0 until shot.height step 10) colors.add(pixels[x,y])
+  org.junit.Assert.assertTrue(colors.size > 6)
+ }
+ @Test fun sidePixels(){
+  ui.runOnIdle {
+   val view = Filter(ui.activity)
+   view.layout(0,0,1000,600)
+   val bitmap = android.graphics.Bitmap.createBitmap(1000,600,android.graphics.Bitmap.Config.ARGB_8888)
+   view.style = focusPreset(1,false)
+   view.draw(android.graphics.Canvas(bitmap))
+   for (x in 351..648) org.junit.Assert.assertEquals(0, bitmap.getPixel(x,300))
+   for (x in listOf(10,990)) org.junit.Assert.assertEquals(255, android.graphics.Color.alpha(bitmap.getPixel(x,300)))
+   bitmap.recycle()
+  }
+ }
+ @Test fun serviceStartsAndStops(){
+  org.junit.Assume.assumeTrue(allowed())
+  val old = config.value
+  try {
+   ui.runOnIdle { change(focusPreset(1,horizontal())); runCommand("start") }
+   ui.waitUntil(6000) { status.value == 100 }
+   ui.runOnIdle { runCommand("stop") }
+   ui.waitUntil(6000) { status.value == -1 && Shade.instance == null }
+  } finally {
+   ui.runOnIdle { runCommand("stop"); change(old,config.value.keys) }
+  }
+ }
  @Test fun editorNavigation(){
   ui.onNodeWithText(titles()[1]).performScrollTo().performClick()
   ui.onNodeWithText(tr("مقارنة بلا تأثير","Compare original")).assertExists()
