@@ -229,14 +229,34 @@ class Main : ComponentActivity() {
         super.onDestroy()
     }
 
+    private var startAfterGrant = false
+
+    fun requestStart() {
+        if (allowed()) runCommand("toggle")
+        else {
+            startAfterGrant = true
+            go(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("startAfterGrant", startAfterGrant)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onResume() {
         super.onResume()
+        if (startAfterGrant) {
+            startAfterGrant = false
+            if (allowed() && Shade.instance == null) runCommand("start")
+        }
         shortcuts()
         revision++
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startAfterGrant = savedInstanceState?.getBoolean("startAfterGrant") == true
         enableEdgeToEdge()
         setContent {
             val vm: Hub = viewModel()
@@ -307,7 +327,7 @@ class Main : ComponentActivity() {
                                 )
                             }
 
-                            BackHandler(page != 0) { vm.page = 0 }
+                            BackHandler(page != 0) { vm.page = if (page == 10) 0 else 10 }
                             Column(
                                 Modifier
                                     .safeDrawingPadding()
@@ -319,31 +339,19 @@ class Main : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (page != 0) {
-                                        TextButton({ vm.page = 0 }) { Text(tr("رجوع", "Back")) }
+                                        TextButton({ vm.page = if (page == 10) 0 else 10 }) { Text(tr("رجوع", "Back")) }
                                     }
                                     Text(
                                         if (page == 0) {
                                             if (hasFace) tr("سِتر (وجه)", "Sitr Face") else tr("سِتر", "Sitr Privacy")
-                                        } else titles()[page],
+                                        } else if (page == 10) advancedTitle() else titles()[page],
                                         Modifier.weight(1f),
                                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge
                                     )
-                                    if (page == 0 && level < 0 && !c.on("schedule") && (!c.on("lock") || authenticated)) {
-                                        TextButton({
-                                            set("language", if (isArabic) 2 else 1)
-                                            shortcuts()
-                                            sync()
-                                        }) {
-                                            Text(if (isArabic) "EN" else "عربي")
-                                        }
-                                    }
-                                    if (level >= 0 || c.on("schedule")) {
+                                    if ((page != 0 || (c.on("lock") && !authenticated)) && (level >= 0 || c.on("schedule"))) {
                                         TextButton({ runCommand("stop") }) {
                                             Text(tr("إيقاف الكل", "Stop all"), color = scheme.error)
                                         }
-                                    }
-                                    if (page == 0 && (!c.on("lock") || authenticated)) {
-                                        TextButton({ vm.page = 8 }) { Text(tr("الإعدادات", "Settings")) }
                                     }
                                 }
                                 if (err.isNotEmpty()) {
@@ -385,6 +393,7 @@ class Main : ComponentActivity() {
                                         ) {
                                             when (activePage) {
                                                 0 -> Home(c, level, vm, revision)
+                                                10 -> Advanced(c, vm)
                                                 1 -> Editor(c)
                                                 2 -> ProfilesPage(c)
                                                 3 -> Scheduling(c, revision)
@@ -407,6 +416,8 @@ class Main : ComponentActivity() {
         }
     }
 }
+
+fun advancedTitle() = tr("الإعدادات المتقدمة", "Advanced settings")
 
 fun titles() = listOf(
     "",
@@ -531,9 +542,7 @@ fun Main.Overlay() {
                 "Allow display over other apps for dimming. Protected apps and system windows may block it."
             )
         )
-        Act(tr("السماح بالظهور", "Allow overlay")) {
-            go(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())
-        }
+        Act(tr("السماح والتشغيل", "Allow and start")) { requestStart() }
     }
 }
 
@@ -546,8 +555,8 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
     @Suppress("UNUSED_EXPRESSION") revision
     val on = level > 0
     val hue = if (on) Color(0xff189969) else MaterialTheme.colorScheme.primary
-    val timerActive = untilMs.collectAsState().value > 0L
-    val toggleDesc = if (on) tr("إيقاف الخصوصية", "Turn privacy off") else tr("تشغيل الخصوصية", "Turn privacy on")
+    val running = level >= 0
+    val toggleDesc = if (running) tr("إيقاف الخصوصية", "Turn privacy off") else tr("تشغيل الخصوصية", "Turn privacy on")
 
     Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(28.dp)) {
         Column(
@@ -559,7 +568,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
         ) {
             Box(
                 Modifier
-                    .size(108.dp)
+                    .size(148.dp)
                     .clip(CircleShape)
                     .border(2.dp, Color(0xffD8AC51), CircleShape)
                     .background(hue.copy(alpha = if (on) .14f else .08f), CircleShape)
@@ -568,8 +577,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                         if (c.on("buzz")) {
                             window.decorView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         }
-                        if (allowed() || level >= 0) runCommand("toggle")
-                        else go(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())
+                        if (running) runCommand("stop") else requestStart()
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -583,7 +591,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                 Icon(
                     painterResource(R.drawable.shield),
                     contentDescription = null,
-                    modifier = Modifier.size(68.dp),
+                    modifier = Modifier.size(78.dp),
                     tint = hue
                 )
             }
@@ -596,32 +604,28 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                 style = MaterialTheme.typography.titleMedium,
                 color = hue
             )
-            Choice(modeLabels(), c.v(key("mode"))) { set(key("mode"), it) }
-            if (c.v(key("mode")) == 1) {
-                TextButton({ change(focusPreset(1, horizontal())) }) {
-                    Text(tr("حواف داكنة • وسط صافٍ", "Dark sides • clear center"))
-                }
+            Text(toggleDesc, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(18.dp))
+            Slide(tr("شدة الخصوصية", "Privacy strength"), c.v(key("level")).coerceAtLeast(1), 1..100) {
+                set(key("level"), it)
             }
-            Slide(tr("قوة التأثير", "Effect strength"), c.v(key("level"))) { set(key("level"), it) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (n in 0..100 step 20) {
-                    val selected = c.v(key("level")) == n
-                    Box(Modifier.weight(1f).padding(horizontal = 2.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) hue else hue.copy(alpha = .08f))
-                        .clickable { set(key("level"), n) }.height(48.dp), contentAlignment = Alignment.Center) {
-                        Text("$n", color = if (selected) MaterialTheme.colorScheme.surface else hue,
-                            style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-            Toggle(tr("تعتيم معزّز", "Extra dimming"), c.on(key("boost"))) { set(key("boost"), if (it) 1 else 0) }
-            Note(if (c.on(key("boost"))) tr("يزيد التعتيم عند الدرجة نفسها. لا تتغيّر زاوية الرؤية.", "Darker at the same setting. Viewing angles stay unchanged.")
-                else tr("الدرجة تضبط التعتيم فقط، ولا تغيّر زاوية الرؤية.", "Strength controls dimming only. Viewing angles do not change."))
+            if (!allowed()) Note(tr("اضغط الدرع واسمح بالظهور فوق التطبيقات. يبدأ التعتيم تلقائيًا عند العودة.",
+                "Tap the shield and allow display over other apps. Dimming starts when you return."))
         }
     }
+    Act(advancedTitle()) { vm.page = 10 }
+}
 
+@Composable
+fun Main.Advanced(c: Config, vm: Hub) {
+    val timerActive = untilMs.collectAsState().value > 0L
     LiveTimer()
-    Overlay()
+    Choice(modeLabels(), c.v(key("mode"))) { set(key("mode"), it) }
+    if (c.v(key("mode")) == 1) {
+        Act(tr("حواف داكنة • وسط صافٍ", "Dark sides • clear center")) { change(focusPreset(1, horizontal())) }
+    }
+    Note(tr("اختر عادي لتعتيم كامل المساحة المتاحة. قد تحجب نوافذ النظام والتطبيقات المحمية الطبقة.",
+        "Normal covers the available display. System windows and protected apps can hide overlays."))
 
     if (allowed()) {
         Button(

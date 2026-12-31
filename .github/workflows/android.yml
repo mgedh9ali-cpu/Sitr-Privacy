@@ -66,10 +66,10 @@ jobs:
           export SITR_STORE="$RUNNER_TEMP/sitr.p12"
           trap 'rm -f "$SITR_STORE"' EXIT
           echo "$KEY" | base64 -d > "$SITR_STORE"
-          ./gradlew --no-daemon assembleRelease
-          for file in app/build/outputs/apk/*/release/*.apk; do
+          ./gradlew --no-daemon assembleCoreRelease
+          for file in app/build/outputs/apk/core/release/*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$file"
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/*/release/*.apk --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/core/release/*.apk --generate-notes

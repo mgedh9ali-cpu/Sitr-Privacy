@@ -6,6 +6,26 @@ import org.junit.Rule
 import org.junit.Test
 class ScreenTest {
  @get:Rule val ui=createAndroidComposeRule<Main>()
+ @Test fun oneTileAndMinimalHome(){
+  org.junit.Assert.assertEquals(1, tiles.size)
+  ui.onNodeWithText(advancedTitle()).assertExists()
+  ui.onNodeWithText(modeLabels()[1]).assertDoesNotExist()
+ }
+ @Test fun normalCoversAllCorners(){
+  ui.runOnIdle {
+   val v = Filter(ui.activity)
+   for ((w,h) in listOf(360 to 800,800 to 360)) {
+    v.layout(0,0,w,h)
+    val image = android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888)
+    v.style = mapOf("mode" to 0, "color" to 0)
+    v.draw(android.graphics.Canvas(image))
+    for (x in listOf(0,w/2,w-1)) for (y in listOf(0,h/2,h-1)) {
+     org.junit.Assert.assertEquals(android.graphics.Color.BLACK,image.getPixel(x,y))
+    }
+    image.recycle()
+   }
+  }
+ }
  @Test fun dashboardScreenshot(){
   val shot = ui.onRoot().captureToImage()
   org.junit.Assert.assertTrue(shot.width > 0 && shot.height > 0)
@@ -39,6 +59,7 @@ class ScreenTest {
   }
  }
  @Test fun editorNavigation(){
+  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
   ui.onNodeWithText(titles()[1]).performScrollTo().performClick()
   ui.onNodeWithText(tr("مقارنة بلا تأثير","Compare original")).assertExists()
  }
@@ -54,6 +75,7 @@ class ScreenTest {
   org.junit.Assert.assertEquals(safe,parse(safe.json(),true))
  }
  @Test fun selectReadingMode(){
+  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
   ui.onNodeWithText(modeLabels()[2]).performScrollTo().performClick()
   ui.runOnIdle { org.junit.Assert.assertEquals(2, config.value.v(key("mode"))) }
  }

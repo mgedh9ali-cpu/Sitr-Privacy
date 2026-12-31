@@ -247,7 +247,7 @@ fun change(delta: Config, remove: Set<String> = emptySet()) {
     val isPureVisualEdit = remove.isEmpty() && delta.isNotEmpty() &&
         delta.keys.all { it.removePrefix("h.") in visual }
     persistState(debounceVisual = isPureVisualEdit)
-    Shade.instance?.refresh()
+    if (isPureVisualEdit) Shade.instance?.refreshVisual() else Shade.instance?.refresh()
     if (delta.keys.any { it in syncKeys } || remove.any { it in syncKeys }) {
         sync()
     }

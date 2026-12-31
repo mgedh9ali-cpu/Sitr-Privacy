@@ -114,6 +114,16 @@ class Shade : Service(), SensorEventListener {
             }
         }
 
+    private var boundsDirty = true
+    private val visualUpdate = Runnable { refresh() }
+
+    fun refreshVisual() {
+        if (shade.isAttachedToWindow) {
+            shade.removeCallbacks(visualUpdate)
+            shade.postOnAnimation(visualUpdate)
+        } else refresh()
+    }
+
     private val lp = LP(
         LP.MATCH_PARENT,
         LP.MATCH_PARENT,
@@ -121,6 +131,8 @@ class Shade : Service(), SensorEventListener {
         LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT
     ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        windowAnimations = 0
         layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
             LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         } else {
@@ -234,6 +246,7 @@ class Shade : Service(), SensorEventListener {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        boundsDirty = true
         if (handlePlaced) {
             fp.x = fp.x.coerceIn(0, (screenWidth() - fp.width).coerceAtLeast(0))
             fp.y = fp.y.coerceIn(0, (screenHeight() - fp.height).coerceAtLeast(0))
@@ -360,6 +373,13 @@ class Shade : Service(), SensorEventListener {
                     else -> c
                 }
                 val alpha = strength(level, cap(), c.on("boost") || c.on("panic"))
+                val resize = boundsDirty || shade.parent == null
+                if (resize && Build.VERSION.SDK_INT >= 30) {
+                    val bounds = wm.maximumWindowMetrics.bounds
+                    lp.width = bounds.width()
+                    lp.height = bounds.height()
+                    boundsDirty = false
+                }
                 val old = lp.alpha
                 lp.alpha = alpha
                 if (shade.parent == null) {
@@ -369,9 +389,9 @@ class Shade : Service(), SensorEventListener {
                     if (animate) shade.animate().alpha(1f).setDuration(800)
                         .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                 }
-                else if (old != alpha) wm.updateViewLayout(shade, lp)
+                else if (old != alpha || (resize && Build.VERSION.SDK_INT >= 30)) wm.updateViewLayout(shade, lp)
 
-                if (c.on("panic") || saving || specific != null || !c.on("fade")) {
+                if (shade.alpha < 1f && (c.on("panic") || saving || specific != null || !c.on("fade"))) {
                     shade.animate().cancel()
                     shade.alpha = 1f
                 }
@@ -422,7 +442,10 @@ class Shade : Service(), SensorEventListener {
     }
 
     private fun detach(v: View) {
-        if (v === shade && v.parent != null) v.animate().cancel()
+        if (v === shade && v.parent != null) {
+            v.removeCallbacks(visualUpdate)
+            v.animate().cancel()
+        }
         if (v.parent != null) runCatching { wm.removeViewImmediate(v) }.onFailure(::report)
     }
 

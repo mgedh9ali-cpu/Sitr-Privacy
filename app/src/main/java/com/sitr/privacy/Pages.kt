@@ -256,7 +256,7 @@ fun Main.Integration(c: Config) {
         )
     )
     if (Build.VERSION.SDK_INT >= 33) {
-        Label(tr("بلاطات الإعدادات السريعة", "Quick Settings tiles"))
+        Label(tr("زر الخصوصية السريع", "Quick privacy toggle"))
         tiles.forEachIndexed { i, t ->
             val title = getString(labels[i])
             Act(tr("إضافة إلى لوحة التحكم • ", "Add tile • ") + title) {
@@ -501,7 +501,7 @@ fun Main.Diagnostics(c: Config, level: Int, revision: Int) {
         titles()[5] to manual,
         tr("التأجيل", "Snooze") to if (nm.isNotificationListenerAccessGranted(ComponentName(this, Inbox::class.java))) ok else grant,
         tr("إشعار التحكم", "Control notification") to if (nm.areNotificationsEnabled()) ok else grant,
-        tr("البلاطات", "Tiles") to manual,
+        tr("زر الخصوصية", "Privacy tile") to manual,
         tr("الويدجت", "Widgets") to if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) manual else no,
         tr("قفل الإعدادات", "Settings lock") to if (getSystemService(KeyguardManager::class.java).isDeviceSecure) ok else manual,
         tr("الضوء", "Light sensor") to if (packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_LIGHT)) ok else no,

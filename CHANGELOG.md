@@ -1,5 +1,8 @@
 # 1.4.0 (5)
 
+- Ship one core APK with a single launcher task and one privacy tile. The shield starts dimming on return from the permission grant. Advanced tools are grouped separately.
+- Coalesce visual changes per frame and resize the overlay on configuration changes.
+
 - Clear-center edge rendering, cached paint inputs, optional ambient bands and 800 ms fade.
 - Opt-in window signals with no window-content capability, no fallback polling, and explicit screen-off gating.
 - Multi-window schedules, opt-in weekly durations, protected launcher actions, widget profiles and Koin core.

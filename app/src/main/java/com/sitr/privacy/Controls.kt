@@ -25,18 +25,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.util.UUID
 
-val tiles = listOf(
-    PrivacyTile::class.java,
-    CurtainTile::class.java,
-    EmergencyTile::class.java,
-    SaverTile::class.java,
-    AutoTile::class.java
-)
-val labels = listOf(R.string.t0, R.string.t1, R.string.t2, R.string.t3, R.string.t4)
+val tiles = listOf(PrivacyTile::class.java)
+val labels = listOf(R.string.t0)
 val widgets = listOf(Mini::class.java, Pair::class.java, Wide::class.java)
-val activeTiles = mutableSetOf<ControlTile>()
+val activeTiles = mutableSetOf<PrivacyTile>()
 
-abstract class ControlTile(val cmd: String) : TileService() {
+class PrivacyTile : TileService() {
     override fun onStartListening() {
         activeTiles.add(this)
         render()
@@ -52,17 +46,10 @@ abstract class ControlTile(val cmd: String) : TileService() {
     }
 
     fun render() {
-        val c = config.value
-        val enabled = when (cmd) {
-            "save" -> c.on("save")
-            "auto" -> c.on("auto") && Shade.instance != null && !c.saving() && usage()
-            "panic" -> c.on("panic") && status.value > 0
-            "read" -> c.v(key("mode")) == 2 && status.value > 0 && !c.on("panic")
-            else -> status.value > 0
-        }
+        val enabled = status.value >= 0
         qsTile?.apply {
             state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            subtitle = if (enabled && cmd != "save" && status.value > 0) "${status.value}%" else null
+            subtitle = if (enabled && status.value > 0) "${status.value}%" else null
             updateTile()
         }
     }
@@ -72,17 +59,10 @@ abstract class ControlTile(val cmd: String) : TileService() {
     }
 
     private fun execute() {
-        val c = config.value
-        val needsUnlock = cmd in listOf("read", "auto", "save") && c.on("lock")
-        val needsSetup = cmd != "save" && (
-            !allowed() ||
-                (cmd == "auto" && (!usage() || c.keys.none { it.startsWith("pkg:") }))
-            )
-        if (needsUnlock || needsSetup) {
-            val i = Intent(this, Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            launchAndCollapse(i)
+        if (!allowed()) {
+            launchAndCollapse(Intent(this, Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } else {
-            runCommand(if (cmd in listOf("panic", "read") && qsTile?.state == Tile.STATE_ACTIVE) "stop" else cmd)
+            runCommand("toggle")
         }
         render()
     }
@@ -99,12 +79,6 @@ abstract class ControlTile(val cmd: String) : TileService() {
         }
     }
 }
-
-class PrivacyTile : ControlTile("toggle")
-class CurtainTile : ControlTile("read")
-class EmergencyTile : ControlTile("panic")
-class SaverTile : ControlTile("save")
-class AutoTile : ControlTile("auto")
 
 fun action(cmd: String): PendingIntent = PendingIntent.getBroadcast(
     app,
@@ -145,10 +119,10 @@ fun sync() {
         if (ids.isEmpty()) return@forEachIndexed
         val view = RemoteViews(app.packageName, R.layout.widget)
         val level = status.value
-        val active = level > 0
+        val active = level >= 0
         val title = when {
-            active -> "$level%"
-            level == 0 -> tr("انتظار", "Idle")
+            level > 0 -> "$level%"
+            level == 0 -> tr("إيقاف", "Stop")
             else -> tr("تشغيل", "Start")
         }
         val powerColor = if (active) 0xFF35C98B.toInt() else 0xFF75B8FF.toInt()

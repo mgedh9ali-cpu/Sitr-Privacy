@@ -19,7 +19,7 @@
     android:roundIcon="@mipmap/ic_launcher_round"
     android:label="@string/app"
     android:theme="@android:style/Theme.Material.NoActionBar">
-<activity android:name=".Main" android:exported="true">
+<activity android:name=".Main" android:launchMode="singleTask" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
 </activity>
@@ -37,10 +37,6 @@
 <action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/>
 </intent-filter></receiver>
 <service android:name=".PrivacyTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t0" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-<service android:name=".CurtainTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t1" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-<service android:name=".EmergencyTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t2" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-<service android:name=".SaverTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t3" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-<service android:name=".AutoTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t4" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
 <receiver android:name=".Mini" android:exported="false" android:label="@string/w0"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w0"/></receiver>
 <receiver android:name=".Pair" android:exported="false" android:label="@string/w1"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w1"/></receiver>
 <receiver android:name=".Wide" android:exported="false" android:label="@string/w2"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w2"/></receiver>
