@@ -18,8 +18,24 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v5
-      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
-      - run: ./gradlew test lintCoreRelease lintFaceRelease assembleDebug assembleRelease --continue
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
+      - run: ./gradlew test lintCoreRelease lintFaceRelease assembleDebug assembleRelease assembleCoreDebugAndroidTest --continue
+      - name: Verify camera and offline permissions on every APK
+        run: |
+          set -euo pipefail
+          for flavor in core face; do
+            for apk in app/build/outputs/apk/"$flavor"/*/*.apk; do
+              perms=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk")
+              echo "$apk"
+              if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO|WAKE_LOCK)|com\.google\.android\.gms\.permission\.AD_ID' <<< "$perms"; then
+                echo "::error::Unexpected permission in $apk"
+                exit 1
+              fi
+              camera=no
+              if grep -Fq android.permission.CAMERA <<< "$perms"; then camera=yes; fi
+              if [[ "$flavor" == face ]]; then test "$camera" = yes; else test "$camera" = no; fi
+            done
+          done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -40,7 +56,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - name: Sign only with configured key
         env:
           KEY: ${{ secrets.SITR_KEY_BASE64 }}
@@ -57,7 +73,3 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/*/release/*.apk --generate-notes
-
-
-
-

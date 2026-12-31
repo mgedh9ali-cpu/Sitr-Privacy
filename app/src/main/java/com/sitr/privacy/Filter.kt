@@ -1,67 +1,140 @@
 package com.sitr.privacy
 
 import android.content.Context
-import android.graphics.*
-import android.view.View
-import android.os.Build
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import android.hardware.input.InputManager
+import android.os.Build
+import android.view.View
 
-fun cap()=if(Build.VERSION.SDK_INT>=31)minOf(.76f,app.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch) else .76f
-fun strength(level:Int,limit:Float)=level.coerceIn(0,100)*limit.coerceIn(0f,.76f)/100f
-class Filter(context:Context):View(context){
- private val p=Paint(Paint.ANTI_ALIAS_FLAG)
- private val box=RectF()
- private val path=Path()
- private fun gradient(x:Float,y:Float,u:Float,v:Float,fill:Int,color:Int,soft:Int)=
-  LinearGradient(x,y,u,v,intArrayOf(fill,fill,color and 0xffffff),
-   floatArrayOf(0f,(100-soft)*.0099f,1f),Shader.TileMode.CLAMP)
- private val gradients=mutableMapOf<String,LinearGradient>()
- override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){gradients.clear()}
- var style:Config=emptyMap()
-  set(value){if(value!=field){field=value;gradients.clear();invalidate()}}
- override fun onDraw(canvas:Canvas){
-  val c=style
-  val w=width.toFloat();val h=height.toFloat()
-  if(w<=0||h<=0)return
-  p.shader=null
-  val tint=c.v("color")
-  val heat=if(c.v("mode")==3)maxOf(c.v("warm"),50)else c.v("warm")
-  val color=Color.rgb((Color.red(tint)+heat).coerceAtMost(255),(Color.green(tint)+heat/3).coerceAtMost(255),Color.blue(tint))
-  p.color=color
-  when(c.v("mode")){
-   2->{
-    val dx=w*c.v("width")/200;val dy=h*c.v("height")/200
-    val x=dx+(w-2*dx)*c.v("x")/100;val y=dy+(h-2*dy)*c.v("y")/100
-    box.set(x-dx,y-dy,x+dx,y+dy)
-    path.rewind();path.apply{
-     fillType=Path.FillType.EVEN_ODD
-     addRect(0f,0f,w,h,Path.Direction.CW)
-     when(c.v("shape")){
-      0->addRoundRect(box,dy*.3f,dy*.3f,Path.Direction.CW)
-      1->addOval(box,Path.Direction.CW)
-      else->addRect(box,Path.Direction.CW)
-     }
+fun cap() = if (Build.VERSION.SDK_INT >= 31) {
+    minOf(.76f, app.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
+} else .76f
+
+fun strength(level: Int, limit: Float) =
+    level.coerceIn(0, 100) * limit.coerceIn(0f, .76f) / 100f
+
+class Filter(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cutoutPath = Path()
+    private val rect = RectF()
+    private val edgeShaders = arrayOfNulls<LinearGradient>(4)
+    private var shaderWidth = -1
+    private var shaderHeight = -1
+    private var shaderStyle: Config? = null
+    private var cachedColor = 0
+    private var cachedEdgeW = 0f
+    private var cachedEdgeH = 0f
+
+    private val renderKeys = visual - setOf("level", "favorite")
+    var style: Config = emptyMap()
+        set(value) {
+            if (value !== field && renderKeys.any { value.v(it) != field.v(it) }) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private fun resolveColor(c: Config): Int {
+        val tint = c.v("color")
+        val heat = if (c.v("mode") == 3) maxOf(c.v("warm"), 50) else c.v("warm")
+        return Color.rgb(
+            (Color.red(tint) + heat).coerceAtMost(255),
+            (Color.green(tint) + heat / 3).coerceAtMost(255),
+            Color.blue(tint)
+        )
     }
-    canvas.drawPath(path,p)
-   }
-   1->{
-    p.alpha=36;canvas.drawPaint(p)
-    val span=c.v("edge")/200f
-    fun edge(k:String,x:Float,y:Float,u:Float,v:Float){
-     val a=c.v(k)*255/100
-     if(a==0)return
-     val fill=(color and 0xffffff) or (a shl 24)
-     p.shader=gradients.getOrPut(k){gradient(x,y,u,v,fill,color,c.v("soft"))}
-     p.alpha=255;canvas.drawRect(0f,0f,w,h,p)
+
+    private fun ensureEdgeShaders(c: Config, w: Int, h: Int) {
+        if (shaderWidth == w && shaderHeight == h && shaderStyle == c) return
+        shaderWidth = w
+        shaderHeight = h
+        shaderStyle = c
+        val color = resolveColor(c)
+        cachedColor = color
+        val rgb = color and 0xffffff
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val span = c.v("edge") / 200f
+        cachedEdgeW = wf * span
+        cachedEdgeH = hf * span
+        val midStop = ((100 - c.v("soft")) * .0099f).coerceIn(0.001f, 0.999f)
+        val stops = floatArrayOf(0f, midStop, 1f)
+
+        fun build(key: String, x0: Float, y0: Float, x1: Float, y1: Float): LinearGradient? {
+            val alpha = c.v(key) * 255 / 100
+            if (alpha <= 0) return null
+            val fill = rgb or (alpha shl 24)
+            return LinearGradient(x0, y0, x1, y1, intArrayOf(fill, fill, rgb), stops, Shader.TileMode.CLAMP)
+        }
+
+        edgeShaders[0] = build("left", 0f, 0f, cachedEdgeW, 0f)
+        edgeShaders[1] = build("right", wf, 0f, wf - cachedEdgeW, 0f)
+        edgeShaders[2] = build("top", 0f, 0f, 0f, cachedEdgeH)
+        edgeShaders[3] = build("bottom", 0f, hf, 0f, hf - cachedEdgeH)
     }
-    edge("left",0f,0f,w*span,0f);edge("right",w,0f,w*(1-span),0f)
-    edge("top",0f,0f,0f,h*span);edge("bottom",0f,h,0f,h*(1-span))
-   }
-   else->canvas.drawPaint(p)
-  }
- }
+
+    override fun onDraw(canvas: Canvas) {
+        val c = style
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        paint.shader = null
+        paint.alpha = 255
+
+        when (c.v("mode")) {
+            2 -> {
+                paint.color = resolveColor(c)
+                val dx = w * c.v("width") / 200f
+                val dy = h * c.v("height") / 200f
+                val x = dx + (w - 2f * dx) * c.v("x") / 100f
+                val y = dy + (h - 2f * dy) * c.v("y") / 100f
+                rect.set(x - dx, y - dy, x + dx, y + dy)
+                cutoutPath.reset()
+                cutoutPath.fillType = Path.FillType.EVEN_ODD
+                cutoutPath.addRect(0f, 0f, w, h, Path.Direction.CW)
+                when (c.v("shape")) {
+                    0 -> cutoutPath.addRoundRect(rect, dy * .3f, dy * .3f, Path.Direction.CW)
+                    1 -> cutoutPath.addOval(rect, Path.Direction.CW)
+                    else -> cutoutPath.addRect(rect, Path.Direction.CW)
+                }
+                canvas.drawPath(cutoutPath, paint)
+            }
+            1 -> {
+                ensureEdgeShaders(c, width, height)
+                paint.color = cachedColor
+                paint.alpha = 36
+                canvas.drawPaint(paint)
+                paint.alpha = 255
+
+                edgeShaders[0]?.let {
+                    paint.shader = it
+                    canvas.drawRect(0f, 0f, cachedEdgeW, h, paint)
+                }
+                edgeShaders[1]?.let {
+                    paint.shader = it
+                    canvas.drawRect(w - cachedEdgeW, 0f, w, h, paint)
+                }
+                edgeShaders[2]?.let {
+                    paint.shader = it
+                    canvas.drawRect(0f, 0f, w, cachedEdgeH, paint)
+                }
+                edgeShaders[3]?.let {
+                    paint.shader = it
+                    canvas.drawRect(0f, h - cachedEdgeH, w, h, paint)
+                }
+                paint.shader = null
+            }
+            else -> {
+                paint.color = resolveColor(c)
+                canvas.drawPaint(paint)
+            }
+        }
+    }
 }
-
-
-
-
