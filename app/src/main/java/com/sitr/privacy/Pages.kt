@@ -370,7 +370,7 @@ fun Main.Preferences(c: Config) {
         Note(tr("إذا اختفى التعتيم، راجع إذن الظهور فوق التطبيقات وقيود البطارية في معلومات التطبيق. راجع التشغيل التلقائي في إعدادات الجهاز إذا كنت تستخدم الاستئناف بعد إعادة التشغيل. قد يزيد ذلك استهلاك الطاقة.",
             "If dimming stops, check display over other apps and battery restrictions in App info. Check autostart for boot recovery. This can increase power use."))
         Act(tr("معلومات تطبيق سِتر", "Sitr app info")) {
-            go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+            go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
         }
     }
     Act(tr("إعدادات البطارية", "Battery settings")) { go(Settings.ACTION_BATTERY_SAVER_SETTINGS) }

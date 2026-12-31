@@ -618,7 +618,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
-            Text(tr("طوارئ • أقصى تعتيم آمن", "Emergency • Maximum dimming"))
+            Text(tr("طوارئ • أقصى تعتيم", "Emergency • Maximum dimming"))
         }
     }
 
