@@ -221,7 +221,9 @@ class Main : ComponentActivity() {
 
     override fun onStop() {
         authenticated = false
+        settingsOpen = false
         super.onStop()
+        Shade.instance?.refresh()
     }
 
     override fun onDestroy() {
@@ -245,7 +247,9 @@ class Main : ComponentActivity() {
     }
 
     override fun onResume() {
+        settingsOpen = true
         super.onResume()
+        Shade.instance?.refresh()
         if (startAfterGrant) {
             startAfterGrant = false
             if (allowed() && Shade.instance == null) runCommand("start")
@@ -298,11 +302,7 @@ class Main : ComponentActivity() {
                                 val controller = WindowCompat.getInsetsController(window, window.decorView)
                                 controller.isAppearanceLightStatusBars = !dark
                                 controller.isAppearanceLightNavigationBars = !dark
-                                if (c.on("lock")) {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                } else {
-                                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                }
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             }
 
                             if (confirmImportDialog && pendingImport != null && (!c.on("lock") || authenticated)) {
@@ -574,6 +574,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             Text(screenTitle(), style = MaterialTheme.typography.headlineSmall)
             Text(
                 when {
+                    running && c.on("seal") -> tr("الحجب جاهز عند مغادرة سِتر", "Block ready when you leave Sitr")
                     active -> tr("مفعّل · قوة التأثير $level%", "On · dimming $level%")
                     running -> tr("متوقف مؤقتًا", "Paused")
                     else -> tr("غير مفعّل", "Off")
@@ -646,11 +647,17 @@ fun Main.SimpleSettings(c: Config, revision: Int) {
     @Suppress("UNUSED_EXPRESSION") revision
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Slide(tr("قوة التعتيم", "Dimming strength"), simpleLevel(c), 1..100) { level ->
-                change(mapOf("level" to level, "h.level" to level))
+            Toggle(tr("حجب كامل", "Solid block"), c.on("seal")) { set("seal", if (it) 1 else 0) }
+            if (c.on("seal")) {
+                Note(tr("يحجب كامل المساحة المتاحة ويمنع رؤيتها ولمسها عند مغادرة سِتر. استخدم زر الإيقاف الظاهر أو لوحة التحكم للعودة.",
+                    "Blocks sight and touch across the available display when you leave Sitr. Use the visible Stop button or Quick Settings to return."))
+            } else {
+                Slide(tr("قوة التعتيم", "Dimming strength"), simpleLevel(c), 1..100) { level ->
+                    change(mapOf("level" to level, "h.level" to level))
+                }
+                Note(tr("يُعتم كامل مساحة الشاشة المتاحة. القوة ليست نسبة حماية، ولا يغيّر التطبيق زاوية الرؤية الفعلية.",
+                    "Dims the available display. Strength is not a privacy rating and does not change the physical viewing angle."))
             }
-            Note(tr("يُعتم كامل مساحة الشاشة المتاحة. القوة ليست نسبة حماية، ولا يغيّر التطبيق زاوية الرؤية الفعلية.",
-                "Dims the available display. Strength is not a privacy rating and does not change the physical viewing angle."))
         }
     }
     if (Build.VERSION.SDK_INT >= 33 &&

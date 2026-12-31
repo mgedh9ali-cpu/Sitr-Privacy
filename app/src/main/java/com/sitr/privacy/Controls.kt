@@ -49,7 +49,11 @@ class PrivacyTile : TileService() {
         val enabled = status.value >= 0
         qsTile?.apply {
             state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            subtitle = if (enabled && status.value > 0) "${status.value}%" else null
+            subtitle = when {
+                !enabled || status.value <= 0 -> null
+                config.value.on("seal") -> tr("حجب", "Block")
+                else -> "${status.value}%"
+            }
             updateTile()
         }
     }

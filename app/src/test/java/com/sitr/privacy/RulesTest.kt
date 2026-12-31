@@ -118,6 +118,8 @@ class RulesTest {
         assertNull(range("p6.level"))
         assertFalse(0 in range("width")!!)
         assertTrue(5 in range("width")!!)
+        assertEquals(0..1, range("seal"))
+        assertEquals(1, mapOf("seal" to 1, "manual" to 1).exported()["seal"])
         assertTrue(1440 in range("duration")!!)
     }
 
@@ -149,7 +151,7 @@ class RulesTest {
     fun simplePrivacyMigrationDisablesHiddenAutomation() {
         val legacy = mapOf("level" to 90, "h.level" to 20, "mode" to 1,
             "h.mode" to 2, "schedule" to 1, "auto" to 1, "float" to 1,
-            "stats" to 1, "panic" to 1, "manual" to 1, "lock" to 1)
+            "stats" to 1, "panic" to 1, "manual" to 1, "lock" to 1, "seal" to 1)
         val migrated = migrateSimpleUi(legacy)
         for (orientation in listOf(false, true)) {
             val style = migrated.visualAt(orientation)
@@ -162,6 +164,7 @@ class RulesTest {
             assertFalse(migrated.on(key))
         }
         assertTrue(migrated.on("lock"))
+        assertTrue(migrated.on("seal"))
         assertTrue(migrated.on("resume"))
         assertEquals(migrated, migrateSimpleUi(migrated))
         assertEquals(65, simpleLevel(emptyMap()))

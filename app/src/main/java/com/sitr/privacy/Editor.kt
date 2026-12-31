@@ -114,7 +114,11 @@ fun Main.Editor(c: Config) {
         }
         AndroidView({ Filter(it) }, Modifier.matchParentSize()) {
             it.style = view
-            it.alpha = if (compare) 0f else strength(view.v("level"), cap(), view.on("boost"))
+            it.alpha = when {
+                compare -> 0f
+                c.on("seal") -> 1f
+                else -> strength(view.v("level"), cap(), view.on("boost"))
+            }
         }
     }
 
