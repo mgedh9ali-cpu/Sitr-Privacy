@@ -47,7 +47,7 @@ class Shade : Service(), SensorEventListener {
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private val shade by lazy {
-        Filter(this).apply { setLayerType(LAYER_TYPE_HARDWARE, null) }
+        Filter(this).apply { setLayerType(View.LAYER_TYPE_HARDWARE, null) }
     }
 
     private val handle by lazy { createHandle() }
@@ -453,8 +453,7 @@ class Shade : Service(), SensorEventListener {
                 val solid = c.on("panic") || c.on("seal")
                 if (solid && !settingsOpen) {
                     detach(shade)
-                    val (coverW, coverH) = coverSize()
-                    syncPlates(coverBands(coverW, coverH, paint), coverColor(paint))
+                    syncPlates(coverBands(coverWidth(), coverHeight(), paint), coverColor(paint))
                 } else {
                     clearPlates()
                     if (solid) detach(shade) else showDim(paint, level, c, saving, specific)
@@ -486,13 +485,13 @@ class Shade : Service(), SensorEventListener {
         }
     }
 
-    private fun coverSize(): Pair<Int, Int> {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val bounds = wm.maximumWindowMetrics.bounds
-            return bounds.width() to bounds.height()
-        }
-        return screenWidth() to screenHeight()
-    }
+    private fun coverWidth(): Int = if (Build.VERSION.SDK_INT >= 30) {
+        wm.maximumWindowMetrics.bounds.width()
+    } else screenWidth()
+
+    private fun coverHeight(): Int = if (Build.VERSION.SDK_INT >= 30) {
+        wm.maximumWindowMetrics.bounds.height()
+    } else screenHeight()
 
     private fun showDim(paint: Config, level: Int, c: Config, saving: Boolean, specific: Int?) {
         shade.style = paint
