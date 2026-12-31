@@ -2,7 +2,7 @@
 
 - Four primary actions: screen protection, notification privacy guidance, Quick Settings tile setup and Settings.
 - One black full-display dimmer at a single strength across portrait and landscape. Turn on/off with the same action from the app, tile, widget or launcher shortcut.
-- Removed notification listener, accessibility service and usage/boot permissions from the manifest; notification previews are configured in Android itself.
+- Removed active usage polling, ambient sensors, notification listener, accessibility service and usage/boot permissions; notification previews are configured in Android itself.
 - Existing installs retain the application ID, language, theme, strength and biometric lock; old background automation and active sessions are disabled on migration.
 - Physical viewing-angle privacy is not possible with a software overlay. No camera or Internet permission in the core APK. Real-device verification remains separate.
 

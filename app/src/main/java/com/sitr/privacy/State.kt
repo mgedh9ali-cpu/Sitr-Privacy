@@ -1,14 +1,12 @@
 package com.sitr.privacy
 
 import android.app.AlarmManager
-import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.datastore.preferences.core.edit
@@ -281,19 +279,7 @@ fun change(delta: Config, remove: Set<String> = emptySet()) {
 
 fun set(k: String, n: Int) = change(mapOf(k to n))
 
-fun usage(): Boolean {
-    if (config.value.on("events")) return WindowSignals.connected.value
-    val ops = app.getSystemService(AppOpsManager::class.java)
-    if (Build.VERSION.SDK_INT >= 36) {
-        return ops.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName
-        ) == AppOpsManager.MODE_ALLOWED
-    }
-    @Suppress("DEPRECATION")
-    return ops.unsafeCheckOpNoThrow(
-        AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName
-    ) == AppOpsManager.MODE_ALLOWED
-}
+fun usage() = false
 
 fun allowed() = Settings.canDrawOverlays(app)
 
