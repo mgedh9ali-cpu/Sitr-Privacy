@@ -365,6 +365,14 @@ fun Main.Preferences(c: Config) {
         Slide(tr("الحجم", "Size"), c.v("size"), 32..80) { set("size", it) }
         Slide(tr("العتامة", "Opacity"), c.v("opacity"), 30..100) { set("opacity", it) }
     }
+    if (listOf("xiaomi", "redmi", "poco").any { it.equals(Build.BRAND, true) || it.equals(Build.MANUFACTURER, true) }) {
+        Label(tr("استمرار التشغيل على HyperOS", "Keep running on HyperOS"))
+        Note(tr("إذا اختفى التعتيم، راجع إذن الظهور فوق التطبيقات وقيود البطارية في معلومات التطبيق. راجع التشغيل التلقائي في إعدادات الجهاز إذا كنت تستخدم الاستئناف بعد إعادة التشغيل. قد يزيد ذلك استهلاك الطاقة.",
+            "If dimming stops, check display over other apps and battery restrictions in App info. Check autostart for boot recovery. This can increase power use."))
+        Act(tr("معلومات تطبيق سِتر", "Sitr app info")) {
+            go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+        }
+    }
     Act(tr("إعدادات البطارية", "Battery settings")) { go(Settings.ACTION_BATTERY_SAVER_SETTINGS) }
 
     Label(tr("نسخة محلية", "Local backup"))
@@ -385,6 +393,9 @@ fun Main.Diagnostics(c: Config, level: Int, revision: Int) {
     val lastElapsed by Shade.elapsedFlow.collectAsState()
     val remainingMs = rememberRemainingMs()
 
+    val restricted = remember(revision) { getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted }
+    Note(if (restricted) tr("النظام يقيّد عمل التطبيق في الخلفية", "System background restriction active")
+        else tr("لا يُبلغ النظام عن تقييد الخلفية", "No background restriction reported by Android"))
     Label(Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE)
     Note(
         if (hasFace) tr("الإصدار: Face (كاميرا أمامية اختيارية دون إنترنت)", "Edition: Face (optional offline front camera)")

@@ -593,12 +593,18 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             Slide(tr("قوة التأثير", "Effect strength"), c.v(key("level"))) { set(key("level"), it) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (n in 0..100 step 20) {
-                    Text("$n", Modifier.clip(CircleShape)
-                        .background(if (c.v(key("level")) == n) hue.copy(alpha=.16f) else Color.Transparent)
-                        .clickable { set(key("level"), n) }.padding(10.dp), color = hue)
+                    val selected = c.v(key("level")) == n
+                    Box(Modifier.weight(1f).padding(horizontal = 2.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) hue else hue.copy(alpha = .08f))
+                        .clickable { set(key("level"), n) }.height(48.dp), contentAlignment = Alignment.Center) {
+                        Text("$n", color = if (selected) MaterialTheme.colorScheme.surface else hue,
+                            style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
-            Note(tr("القوة للتعتيم فقط. لا تتغير زاوية الرؤية.", "Strength controls dimming only. Viewing angles do not change."))
+            Toggle(tr("تعتيم معزّز", "Extra dimming"), c.on(key("boost"))) { set(key("boost"), if (it) 1 else 0) }
+            Note(if (c.on(key("boost"))) tr("يزيد التعتيم عند الدرجة نفسها. لا تتغيّر زاوية الرؤية.", "Darker at the same setting. Viewing angles stay unchanged.")
+                else tr("الدرجة تضبط التعتيم فقط، ولا تغيّر زاوية الرؤية.", "Strength controls dimming only. Viewing angles do not change."))
         }
     }
 

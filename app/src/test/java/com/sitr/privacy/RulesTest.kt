@@ -122,6 +122,30 @@ class RulesTest {
     }
 
     @Test
+    fun extraDimmingIsBoundedAndMonotonic() {
+        for (limit in listOf(0f, .45f, .8f, 1f)) {
+            var previous = 0f
+            for (level in 0..100) {
+                val value = strength(level, limit, true)
+                assertTrue(value >= previous && value <= minOf(limit, .79f) + .00001f)
+                assertTrue(value >= strength(level, limit))
+                previous = value
+            }
+        }
+        assertEquals(.5925f, strength(50, .8f, true), .0001f)
+    }
+
+    @Test
+    fun presetsRespectOrientationAndRanges() {
+        for (mode in 0..2) for (horizontal in listOf(false, true)) {
+            val values = focusPreset(mode, horizontal)
+            assertTrue(values.all { (k, v) -> k.startsWith("h.") == horizontal && v in range(k)!! })
+            assertEquals(mode, values.visualAt(horizontal).v("mode"))
+            assertTrue(values.visualAt(horizontal).on("boost"))
+        }
+    }
+
+    @Test
     fun countdownFormatting() {
         assertEquals("00:00", formatRemaining(0L))
         assertEquals("00:01", formatRemaining(1L))

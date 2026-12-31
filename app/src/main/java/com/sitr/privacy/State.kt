@@ -62,8 +62,19 @@ val profiles = listOf(40 to 0, 20 to 0, 80 to 1, 60 to 2, 35 to 3, 90 to 1)
 
 val visual = listOf(
     "level", "mode", "x", "y", "width", "height", "shape", "color",
-    "edge", "soft", "left", "right", "top", "bottom", "warm", "favorite"
+    "edge", "soft", "left", "right", "top", "bottom", "warm", "favorite", "boost"
 )
+
+fun focusPreset(mode: Int, landscape: Boolean): Config {
+    val prefix = if (landscape) "h." else ""
+    return mapOf(
+        "mode" to mode, "level" to (if (mode == 0) 85 else 100), "boost" to 1,
+        "color" to 0, "warm" to 0, "edge" to 68, "soft" to 64,
+        "left" to 100, "right" to 100, "top" to 45, "bottom" to 45,
+        "width" to 92, "height" to (if (landscape) 14 else 7),
+        "shape" to 0, "x" to 50, "y" to 50
+    ).mapKeys { prefix + it.key }
+}
 
 val rules = buildMap<String, IntRange> {
     for (k in visual) {
@@ -74,6 +85,7 @@ val rules = buildMap<String, IntRange> {
                     "mode" -> 0..3
                     "color", "favorite" -> 0..0xffffff
                     "shape" -> 0..2
+                    "boost" -> 0..1
                     "width", "height", "edge" -> 5..100
                     else -> 0..100
                 }

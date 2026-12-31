@@ -147,6 +147,7 @@ class Shade : Service(), SensorEventListener {
     private var lastNoticeLevel = -1
     private var lastNoticeMinute = -1L
     private var low = false
+    private var nextQuery = 0L
     private var lastEventTime = 0L
     private var foreground: String? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -235,6 +236,9 @@ class Shade : Service(), SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     private fun query(): String? {
+        val elapsed = SystemClock.elapsedRealtime()
+        if (lastEventTime != 0L && elapsed < nextQuery) return foreground
+        nextQuery = elapsed + 2500L
         val usm = getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
         val windowStart = if (lastEventTime == 0L) now - 600_000L else (lastEventTime - 1500L).coerceAtLeast(0L)
@@ -276,13 +280,21 @@ class Shade : Service(), SensorEventListener {
             }
             val awake = getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isDeviceLocked
-            val auto = !c.on("panic") && c.on("auto") && !c.saving() && usage() && c.keys.any { it.startsWith("pkg:") }
+            val saving = c.saving()
+            val auto = !c.on("panic") && c.on("auto") && !saving && usage() && c.keys.any { it.startsWith("pkg:") }
             val manual = c.on("manual") || c.scheduled(LocalDateTime.now())
             if (!allowed() || (!manual && !auto)) {
                 finishShade()
                 return
             }
-            val light = awake && c.on("light") && !c.saving() && !c.on("panic")
+            val specific = if (awake && auto) {
+                c["pkg:" + query()]
+            } else {
+                lastEventTime = 0L
+                foreground = null
+                null
+            }
+            val light = awake && manual && specific == null && c.on("light") && !saving && !c.on("panic")
             if (light != watching) {
                 if (light) {
                     sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
@@ -291,14 +303,8 @@ class Shade : Service(), SensorEventListener {
                 } else {
                     sensors.unregisterListener(this)
                 }
+                if (!light) low = false
                 watching = light
-            }
-            val specific = if (awake && auto) {
-                c["pkg:" + query()]
-            } else {
-                lastEventTime = 0L
-                foreground = null
-                null
             }
             val level = when {
                 !awake -> 0
@@ -310,13 +316,13 @@ class Shade : Service(), SensorEventListener {
             }
             if (level > 0) {
                 shade.style = if (c.on("panic")) mapOf("color" to 0, "mode" to 0) else c
-                val alpha = strength(level, cap())
+                val alpha = strength(level, cap(), c.on("boost") || c.on("panic"))
                 val old = lp.alpha
                 lp.alpha = alpha
                 if (shade.parent == null) wm.addView(shade, lp)
                 else if (old != alpha) wm.updateViewLayout(shade, lp)
 
-                if (c.on("float") && !c.saving()) {
+                if (c.on("float") && !saving) {
                     val prevAlpha = fp.alpha
                     val prevWidth = fp.width
                     val sizePx = (resources.displayMetrics.density * c.v("size")).toInt().coerceAtLeast(1)
@@ -351,7 +357,7 @@ class Shade : Service(), SensorEventListener {
             }
 
             val timerTick = if (remaining > 0L) minOf(remaining, (remaining - 1L) % 60_000L + 1L) else Long.MAX_VALUE
-            val delay = minOf(if (auto && awake) 2500L else Long.MAX_VALUE, timerTick)
+            val delay = minOf(if (auto && awake) (nextQuery - SystemClock.elapsedRealtime()).coerceAtLeast(100L) else Long.MAX_VALUE, timerTick)
             if (delay != Long.MAX_VALUE) handler.postDelayed(tick, delay)
 
             elapsed = (SystemClock.elapsedRealtimeNanos() - started) / 1000

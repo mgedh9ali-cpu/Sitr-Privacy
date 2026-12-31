@@ -114,7 +114,7 @@ fun Main.Editor(c: Config) {
         }
         AndroidView({ Filter(it) }, Modifier.matchParentSize()) {
             it.style = view
-            it.alpha = if (compare) 0f else strength(view.v("level"), cap())
+            it.alpha = if (compare) 0f else strength(view.v("level"), cap(), view.on("boost"))
         }
     }
 
@@ -134,7 +134,15 @@ fun Main.Editor(c: Config) {
         Slide(title, view.v(k), rules.getValue(k)) { set(prefix + k, it) }
     }
 
-    adjust("level", tr("القوة", "Strength"))
+    adjust("level", tr("قوة التعتيم", "Dimming strength"))
+    Toggle(tr("تعتيم معزّز", "Extra dimming"), v.on("boost")) { set(prefix + "boost", if (it) 1 else 0) }
+    Label(tr("إعدادات سريعة لهذا الاتجاه", "Quick presets for this orientation"))
+    Note(tr("يستبدل الاختيار إعدادات التأثير لهذا الاتجاه فقط.", "Replaces this orientation’s effect settings."))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        listOf(tr("شاشة داكنة", "Dark"), tr("حواف قوية", "Edges"), tr("سطر واحد", "Line")).forEachIndexed { i, title ->
+            TextButton({ change(focusPreset(i, h)) }) { Text(title) }
+        }
+    }
     Choice(modeLabels(), v.v("mode")) { set(prefix + "mode", it) }
 
     if (v.v("mode") == 2) {

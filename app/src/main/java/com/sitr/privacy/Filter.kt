@@ -13,11 +13,14 @@ import android.os.Build
 import android.view.View
 
 fun cap() = if (Build.VERSION.SDK_INT >= 31) {
-    minOf(.76f, app.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
-} else .76f
+    minOf(.79f, app.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch)
+} else .79f
 
-fun strength(level: Int, limit: Float) =
-    level.coerceIn(0, 100) * limit.coerceIn(0f, .76f) / 100f
+fun strength(level: Int, limit: Float, boost: Boolean = false): Float {
+    val x = level.coerceIn(0, 100) / 100f
+    return if (boost) (x * (2f - x)).coerceAtMost(1f) * limit.coerceIn(0f, .79f)
+    else x * limit.coerceIn(0f, .76f)
+}
 
 class Filter(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -31,7 +34,7 @@ class Filter(context: Context) : View(context) {
     private var cachedEdgeW = 0f
     private var cachedEdgeH = 0f
 
-    private val renderKeys = visual - setOf("level", "favorite")
+    private val renderKeys = visual - setOf("level", "favorite", "boost")
     var style: Config = emptyMap()
         set(value) {
             if (value !== field && renderKeys.any { value.v(it) != field.v(it) }) {

@@ -1,3 +1,9 @@
+# 1.3.0 (4)
+
+- Added opt-in stronger dimming per orientation, dark, edge and narrow reading presets, and larger Arabic dashboard controls. Emergency mode uses the strongest bounded setting.
+- Limited repeated usage queries during adjustments and disabled ambient sensing while waiting or applying an app rule.
+- Added HyperOS troubleshooting and the Android background restriction indicator. Physical Redmi, One UI and battery endurance testing remain unverified.
+
 # 1.2.0 (3)
 
 - Integrated reviewed changes from audit-and-improvements. Retained the current toolchain, offline permission boundaries and authenticated launcher commands.
