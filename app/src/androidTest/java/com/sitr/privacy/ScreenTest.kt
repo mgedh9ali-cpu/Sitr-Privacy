@@ -8,8 +8,13 @@ class ScreenTest {
  @get:Rule val ui=createAndroidComposeRule<Main>()
  @Test fun oneTileAndMinimalHome(){
   org.junit.Assert.assertEquals(1, tiles.size)
-  ui.onNodeWithText(advancedTitle()).assertExists()
+  ui.onNodeWithText(screenTitle()).assertExists()
+  ui.onNodeWithText(notificationTitle()).assertExists()
+  ui.onNodeWithText(addTileTitle()).assertExists()
+  ui.onNodeWithText(simpleSettingsTitle()).assertExists()
+  ui.onNodeWithText(advancedTitle()).assertDoesNotExist()
   ui.onNodeWithText(modeLabels()[1]).assertDoesNotExist()
+  ui.onAllNodes(hasClickAction()).assertCountEquals(4)
  }
  @Test fun normalCoversAllCorners(){
   ui.runOnIdle {
@@ -50,7 +55,7 @@ class ScreenTest {
   org.junit.Assume.assumeTrue(allowed())
   val old = config.value
   try {
-   ui.runOnIdle { change(focusPreset(1,horizontal())); runCommand("start") }
+   ui.runOnIdle { change(simpleScreenConfig(100)); runCommand("start") }
    ui.waitUntil(6000) { status.value == 100 }
    ui.runOnIdle { runCommand("stop") }
    ui.waitUntil(6000) { status.value == -1 && Shade.instance == null }
@@ -58,10 +63,10 @@ class ScreenTest {
    ui.runOnIdle { runCommand("stop"); change(old,config.value.keys) }
   }
  }
- @Test fun editorNavigation(){
-  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
-  ui.onNodeWithText(titles()[1]).performScrollTo().performClick()
-  ui.onNodeWithText(tr("مقارنة بلا تأثير","Compare original")).assertExists()
+ @Test fun notificationsGoToSimpleSystemHelp(){
+  ui.onNodeWithText(notificationTitle()).performScrollTo().performClick()
+  ui.onNodeWithText(tr("فتح إعدادات الهاتف","Open phone settings")).assertExists()
+  ui.onNodeWithText(tr("منح الوصول أو سحبه", "Grant or revoke access")).assertDoesNotExist()
  }
  @Test fun importRejectsPrivilegeChangesAndNumericStrings(){
   for (json in listOf(
@@ -74,9 +79,9 @@ class ScreenTest {
   val safe = mapOf("level" to 70, "h.mode" to 2, "language" to 1)
   org.junit.Assert.assertEquals(safe,parse(safe.json(),true))
  }
- @Test fun selectReadingMode(){
-  ui.onNodeWithText(advancedTitle()).performScrollTo().performClick()
-  ui.onNodeWithText(modeLabels()[2]).performScrollTo().performClick()
-  ui.runOnIdle { org.junit.Assert.assertEquals(2, config.value.v(key("mode"))) }
+ @Test fun settingsHasOneStrengthControl(){
+  ui.onNodeWithText(simpleSettingsTitle()).performScrollTo().performClick()
+  ui.onNodeWithText(tr("قوة التعتيم", "Dimming strength"), substring=true).assertExists()
+  ui.onNodeWithText(modeLabels()[2]).assertDoesNotExist()
  }
 }

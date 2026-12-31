@@ -298,7 +298,7 @@ class Main : ComponentActivity() {
                                 val controller = WindowCompat.getInsetsController(window, window.decorView)
                                 controller.isAppearanceLightStatusBars = !dark
                                 controller.isAppearanceLightNavigationBars = !dark
-                                if (c.on("lock") || page in listOf(4, 5, 9)) {
+                                if (c.on("lock")) {
                                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                                 } else {
                                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -327,7 +327,7 @@ class Main : ComponentActivity() {
                                 )
                             }
 
-                            BackHandler(page != 0) { vm.page = if (page == 10) 0 else 10 }
+                            BackHandler(page != 0) { vm.page = 0 }
                             Column(
                                 Modifier
                                     .safeDrawingPadding()
@@ -339,12 +339,14 @@ class Main : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (page != 0) {
-                                        TextButton({ vm.page = if (page == 10) 0 else 10 }) { Text(tr("رجوع", "Back")) }
+                                        TextButton({ vm.page = 0 }) { Text(tr("رجوع", "Back")) }
                                     }
                                     Text(
-                                        if (page == 0) {
-                                            if (hasFace) tr("سِتر (وجه)", "Sitr Face") else tr("سِتر", "Sitr Privacy")
-                                        } else if (page == 10) advancedTitle() else titles()[page],
+                                        when (page) {
+                                            1 -> notificationTitle()
+                                            2 -> simpleSettingsTitle()
+                                            else -> tr("سِتر", "Sitr Privacy")
+                                        },
                                         Modifier.weight(1f),
                                         maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge
                                     )
@@ -392,17 +394,9 @@ class Main : ComponentActivity() {
                                             verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             when (activePage) {
-                                                0 -> Home(c, level, vm, revision)
-                                                10 -> Advanced(c, vm)
-                                                1 -> Editor(c)
-                                                2 -> ProfilesPage(c)
-                                                3 -> Scheduling(c, revision)
-                                                4 -> Applications(c, revision)
-                                                5 -> InboxPage(revision)
-                                                6 -> Integration(c)
-                                                7 -> Diagnostics(c, level, revision)
-                                                8 -> Preferences(c)
-                                                9 -> Vision(c.saving())
+                                                1 -> NotificationPrivacy()
+                                                2 -> SimpleSettings(c, revision)
+                                                else -> Home(c, level, vm, revision)
                                             }
                                             Spacer(Modifier.height(24.dp))
                                         }
@@ -549,137 +543,124 @@ fun Main.Overlay() {
 @Composable
 private fun LiveTimer() { TimerCard(rememberRemainingMs()) }
 
+fun screenTitle() = tr("حماية الشاشة", "Screen privacy")
+fun notificationTitle() = tr("إخفاء الإشعارات", "Hide notification previews")
+fun simpleSettingsTitle() = tr("الإعدادات", "Settings")
+fun addTileTitle() = tr("إضافة زر إلى لوحة التحكم", "Add Quick Settings tile")
+
 @Composable
 fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
-    // Reading revision triggers recomposition when returning from permission settings.
+    // Returning from Android settings refreshes permission state.
     @Suppress("UNUSED_EXPRESSION") revision
-    val on = level > 0
-    val hue = if (on) Color(0xff189969) else MaterialTheme.colorScheme.primary
     val running = level >= 0
-    val toggleDesc = if (running) tr("إيقاف الخصوصية", "Turn privacy off") else tr("تشغيل الخصوصية", "Turn privacy on")
-
-    Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(28.dp)) {
+    val active = level > 0
+    val hue = if (active) Color(0xff189969) else MaterialTheme.colorScheme.primary
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(28.dp)
+    ) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
+            Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                Modifier
-                    .size(148.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, Color(0xffD8AC51), CircleShape)
-                    .background(hue.copy(alpha = if (on) .14f else .08f), CircleShape)
-                    .semantics { contentDescription = toggleDesc }
-                    .clickable(role = Role.Button) {
-                        if (c.on("buzz")) {
-                            window.decorView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        }
-                        if (running) runCommand("stop") else requestStart()
-                    },
+                Modifier.size(100.dp).background(hue.copy(alpha = .10f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val inset = 3.dp.toPx()
-                    drawArc(hue, -90f, 3.6f * (if (on) level else c.v(key("level"))), false,
-                        topLeft = androidx.compose.ui.geometry.Offset(inset,inset),
-                        size = androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                Icon(
-                    painterResource(R.drawable.shield),
-                    contentDescription = null,
-                    modifier = Modifier.size(78.dp),
-                    tint = hue
-                )
+                Icon(painterResource(R.drawable.shield), null, Modifier.size(58.dp), tint = hue)
             }
+            Text(screenTitle(), style = MaterialTheme.typography.headlineSmall)
             Text(
                 when {
-                    on -> tr("التأثير نشط", "Effect active") + " · $level%"
-                    level == 0 -> tr("انتظار • بلا تأثير", "Standby • No effect")
-                    else -> tr("متوقف", "Off")
+                    active -> tr("مفعّل · قوة التأثير $level%", "On · dimming $level%")
+                    running -> tr("متوقف مؤقتًا", "Paused")
+                    else -> tr("غير مفعّل", "Off")
                 },
-                style = MaterialTheme.typography.titleMedium,
-                color = hue
+                color = hue,
+                style = MaterialTheme.typography.bodyLarge
             )
-            Text(toggleDesc, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(18.dp))
-            Slide(tr("شدة الخصوصية", "Privacy strength"), c.v(key("level")).coerceAtLeast(1), 1..100) {
-                set(key("level"), it)
-            }
-            if (!allowed()) Note(tr("اضغط الدرع واسمح بالظهور فوق التطبيقات. يبدأ التعتيم تلقائيًا عند العودة.",
-                "Tap the shield and allow display over other apps. Dimming starts when you return."))
+            Button(
+                onClick = { if (running) runCommand("stop") else requestStart() },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) { Text(if (running) tr("إيقاف الحماية", "Turn off") else tr("تفعيل الحماية", "Turn on")) }
+            if (!allowed()) Note(tr("يُطلب إذن الظهور فوق التطبيقات مرة واحدة.",
+                "Overlay permission is needed once."))
         }
     }
-    Act(advancedTitle()) { vm.page = 10 }
+    Act(notificationTitle()) { vm.page = 1 }
+    Act(addTileTitle()) { addPrivacyTile() }
+    Act(simpleSettingsTitle()) { vm.page = 2 }
+}
+
+private fun Main.addPrivacyTile() {
+    val fallback = tr("افتح تحرير لوحة التحكم وأضف زر حماية الشاشة.",
+        "Edit Quick Settings and add the Screen privacy tile.")
+    if (Build.VERSION.SDK_INT < 33) { toast(fallback); return }
+    runCatching {
+        getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+            android.content.ComponentName(this, PrivacyTile::class.java),
+            getString(R.string.t0),
+            android.graphics.drawable.Icon.createWithResource(this, R.drawable.shield),
+            mainExecutor
+        ) { result ->
+            toast(when (result) {
+                1 -> tr("الزر موجود بالفعل", "Tile already added")
+                2 -> tr("تمت إضافة الزر", "Tile added")
+                else -> fallback
+            })
+        }
+    }.onFailure { toast(fallback) }
 }
 
 @Composable
-fun Main.Advanced(c: Config, vm: Hub) {
-    val timerActive = untilMs.collectAsState().value > 0L
-    LiveTimer()
-    Choice(modeLabels(), c.v(key("mode"))) { set(key("mode"), it) }
-    if (c.v(key("mode")) == 1) {
-        Act(tr("حواف داكنة • وسط صافٍ", "Dark sides • clear center")) { change(focusPreset(1, horizontal())) }
-    }
-    Note(tr("اختر عادي لتعتيم كامل المساحة المتاحة. قد تحجب نوافذ النظام والتطبيقات المحمية الطبقة.",
-        "Normal covers the available display. System windows and protected apps can hide overlays."))
-
-    if (allowed()) {
-        Button(
-            { runCommand("panic") },
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-        ) {
-            Icon(painterResource(R.drawable.shield), null, Modifier.size(22.dp))
-            Text(tr("طوارئ • أقصى تعتيم", "Emergency • Maximum dimming"), Modifier.padding(horizontal = 8.dp))
+fun Main.NotificationPrivacy() {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("إخفاء المعاينات من الهاتف", "Hide previews in Android"),
+                style = MaterialTheme.typography.titleMedium)
+            Note(tr("تحكم في الإشعارات من إعدادات النظام؛ لا يحتاج سِتر إلى قراءة رسائلك.",
+                "Control notifications in Android settings; Sitr does not need to read messages."))
+            Label(tr("شاشة القفل", "Lock screen"))
+            Note(tr("الإعدادات ← الإشعارات وشريط الحالة أو مركز التحكم ← شاشة القفل ← إخفاء المحتوى أو عدم إظهار الإشعارات.",
+                "Settings › Notifications › Lock screen › Hide sensitive content or turn off lock-screen notifications."))
+            Label(tr("أثناء استخدام الهاتف", "While using the phone"))
+            Note(tr("أوقف الإشعارات العائمة للتطبيقات الحساسة. على شاومي يمكنك أيضًا استخدام قفل التطبيقات لإخفاء محتواها.",
+                "Turn off floating notification banners for sensitive apps. On Xiaomi, App lock can also hide their content."))
+            Act(tr("فتح إعدادات الهاتف", "Open phone settings")) {
+                // Xiaomi needs the global notification/control center page; use generic Settings
+                // rather than an undocumented OEM intent that may fail on HyperOS versions.
+                val maker = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT)
+                if (maker in setOf("xiaomi", "redmi", "poco") || Build.VERSION.SDK_INT < 33) {
+                    go(Settings.ACTION_SETTINGS)
+                } else go(Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS)
+            }
         }
     }
+}
 
+@Composable
+fun Main.SimpleSettings(c: Config, revision: Int) {
+    @Suppress("UNUSED_EXPRESSION") revision
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Slide(tr("قوة التعتيم", "Dimming strength"), simpleLevel(c), 1..100) { level ->
+                change(mapOf("level" to level, "h.level" to level))
+            }
+            Note(tr("يُعتم كامل مساحة الشاشة المتاحة. القوة ليست نسبة حماية، ولا يغيّر التطبيق زاوية الرؤية الفعلية.",
+                "Dims the available display. Strength is not a privacy rating and does not change the physical viewing angle."))
+        }
+    }
     if (Build.VERSION.SDK_INT >= 33 &&
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     ) {
-        Act(tr("السماح بإشعار التحكم والإيقاف", "Allow control and stop notification")) {
+        Act(tr("السماح بإشعار الإيقاف", "Allow stop notification")) {
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-
-    val ruleCount = c.keys.count { it.startsWith("pkg:") }
-    val summaries = mapOf(
-        1 to modeLabels().getOrElse(c.v(key("mode"))) { "" } + " · ${c.v(key("level"))}%",
-        3 to when {
-            timerActive -> tr("مؤقت نشط","Timer active")
-            c.on("schedule") -> tr("مفعّلة", "Active")
-            else -> tr("غير مفعّلة", "Off")
-        },
-        4 to if (ruleCount > 0) tr("$ruleCount تطبيقات", "$ruleCount apps") else tr("لا توجد قواعد", "No rules"),
-        9 to if (hasFace) tr("اختياري · أمامي فقط", "Optional · front only") else ""
-    )
-
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
-        Column {
-            val visibleIndices = titles().indices.filter { it > 0 && (it != 9 || hasFace) }
-            visibleIndices.forEachIndexed { pos, i ->
-                if (i == 1 || i == 5) Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) { Label(if (i == 1) tr("التأثير والتشغيل","Display & automation") else tr("النظام والخصوصية","System & privacy")) }
-                else if (pos > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                ListItem(
-                    content = { Text(titles()[i]) },
-                    supportingContent = summaries[i]?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { vm.page = i },
-                    trailingContent = {
-                        Icon(
-                            painterResource(R.drawable.ic_chevron_end),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                )
-            }
-        }
+    if (c.on("lock")) {
+        Toggle(tr("قفل إعدادات سِتر", "Lock Sitr settings"), true) { if (!it) set("lock", 0) }
     }
 }

@@ -486,7 +486,7 @@ class Shade : Service(), SensorEventListener {
             .setSmallIcon(R.drawable.shield)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentTitle(title)
             .setContentIntent(
                 PendingIntent.getActivity(
@@ -495,9 +495,7 @@ class Shade : Service(), SensorEventListener {
             )
             .apply {
                 for ((cmd, label) in listOf(
-                    "stop" to tr("إيقاف الكل", "Stop all"),
-                    "down" to "−",
-                    "up" to "+"
+                    "stop" to tr("إيقاف الحماية", "Turn off")
                 )) {
                     addAction(
                         Notification.Action.Builder(

@@ -80,6 +80,24 @@ fun focusPreset(mode: Int, landscape: Boolean): Config {
     ).mapKeys { prefix + it.key }
 }
 
+// One strength for both orientations. Do not silently carry old edge/reading
+// modes or automation into a one-tap, full-screen dimming session.
+internal fun simpleLevel(c: Config): Int = (c["level"] ?: 65).coerceIn(1, 100)
+
+internal fun simpleScreenConfig(level: Int): Config {
+    val strength = level.coerceIn(1, 100)
+    val style = mapOf("mode" to 0, "level" to strength, "color" to 0, "warm" to 0, "boost" to 1)
+    return style + style.mapKeys { "h." + it.key } + mapOf(
+        "schedule" to 0, "auto" to 0, "work" to 0, "night" to 0, "prayer" to 0,
+        "float" to 0, "light" to 0, "smart" to 0, "fade" to 0, "boot" to 0,
+        "stats" to 0, "events" to 0, "profilePanel" to 0, "resume" to 1
+    )
+}
+
+internal fun migrateSimpleUi(c: Config): Config =
+    if (c.on("simpleUiV1")) c else c + simpleScreenConfig(simpleLevel(c)) +
+        mapOf("manual" to 0, "panic" to 0, "simpleUiV1" to 1)
+
 val rules = buildMap<String, IntRange> {
     for (k in visual) {
         for (p in listOf("", "h.")) {
@@ -193,8 +211,16 @@ class Sitr : Application() {
                 val loaded = if (raw != null) parse(raw, false) else emptyMap()
                 val savedUntil = prefs[untilKey] ?: 0L
                 val legacyUntil = loaded["until"]?.takeIf { it > 0 }?.let { it * 1000L } ?: 0L
-                config.value = loaded - "until"
-                untilMs.value = maxOf(savedUntil, legacyUntil)
+                val previous = loaded - "until"
+                val migrated = migrateSimpleUi(previous)
+                config.value = migrated
+                untilMs.value = if (previous.on("simpleUiV1")) maxOf(savedUntil, legacyUntil) else 0L
+                if (migrated != previous) {
+                    store.edit {
+                        it[stateKey] = migrated.json()
+                        it[untilKey] = 0L
+                    }
+                }
             }.onFailure(::report)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -321,90 +347,26 @@ fun horizontal() = app.resources.configuration.orientation == 2
 fun key(k: String) = if (horizontal()) "h.$k" else k
 
 fun runCommand(a: String) {
-    val c = config.value
-    val k = key("level")
     when (a) {
+        "toggle" -> return runCommand(if (Shade.instance != null) "stop" else "start")
         "stop" -> {
             untilMs.value = 0L
-            change(mapOf("schedule" to 0, "auto" to 0, "manual" to 0, "panic" to 0))
+            change(mapOf("schedule" to 0, "auto" to 0, "manual" to 0, "panic" to 0,
+                "work" to 0, "night" to 0, "prayer" to 0))
             persistState(debounceVisual = false)
-            plan()
+            Shade.instance?.refresh()
+            plan() // Cancel any legacy scheduled alarm.
             app.getSystemService(NotificationManager::class.java).cancel(8)
             return
         }
-        "cancel_timer" -> {
-            setUntil(0L)
-            return
-        }
-        "extend" -> {
-            if (untilMs.value <= System.currentTimeMillis()) return
-            val base = maxOf(untilMs.value, System.currentTimeMillis())
-            setUntil(base + 5 * 60_000L)
-            return
-        }
-        "toggle" -> return runCommand(if (Shade.instance != null) "stop" else "start")
-        "save" -> {
-            if (c.on("lock")) return openMain()
-            set("save", 1 - c.v("save"))
-            return
-        }
-        "auto" -> {
-            if (c.on("lock")) return openMain()
-            if (c.on("auto") && Shade.instance != null) {
-                set("auto", 0)
-                return
-            }
-            if (!usage() || c.saving() || c.keys.none { it.startsWith("pkg:") }) return openMain()
-        }
-        "schedule" -> {
-            set("schedule", 1 - c.v("schedule"))
-            plan()
-            return runCommand("clock")
-        }
-        "clock" -> {
-            plan()
-            Shade.instance?.refresh()
-            if (!c.scheduled(LocalDateTime.now())) {
-                app.getSystemService(NotificationManager::class.java).cancel(8)
-                return
-            }
-            if (Shade.instance != null) return
-        }
-        "homeProfile", "nightProfile", "workProfile" -> {
-            if (c.on("lock")) return openMain()
-            val index = when (a) { "homeProfile" -> 1; "nightProfile" -> 4; else -> 0 }
-            change(c.profile(index))
-            return
-        }
-        "up", "down", "mode" -> {
-            if (c.on("panic")) return runCommand("stop")
-            if (c.on("lock")) return openMain()
-            if (a == "mode") set(key("mode"), (c.v(key("mode")) + 1) % 4)
-            else set(k, (c.v(k) + if (a == "up") 10 else -10).coerceIn(0, 100))
-            return
-        }
+        "start" -> Unit
+        // Old pinned shortcuts, widgets and alarms must not re-enable hidden modes.
+        else -> return
     }
-    if (!allowed()) {
-        if (a != "clock" && a != "boot") openMain()
-        return
-    }
-    if (a in listOf("read", "max", "auto", "save") && c.on("lock")) return openMain()
-    val changes = when (a) {
-        "auto" -> mapOf("auto" to 1)
-        "clock", "boot" -> emptyMap()
-        "panic" -> {
-            untilMs.value = 0L
-            mapOf("panic" to 1, "manual" to 1)
-        }
-        else -> {
-            untilMs.value = if (a == "quarter") System.currentTimeMillis() + 900_000L else if (a == "timer") System.currentTimeMillis() + c.v("duration") * 60_000L else 0L
-            mapOf("manual" to 1, "panic" to 0) +
-                (if (a == "read") mapOf(key("mode") to 2)
-                else if (a == "max") mapOf(k to 100, key("mode") to 0)
-                else emptyMap()) +
-                (if (c.v(k) == 0 && a != "max") mapOf(k to 40) else emptyMap())
-        }
-    }
+    if (!allowed()) { openMain(); return }
+    val c = config.value
+    untilMs.value = 0L
+    val changes = simpleScreenConfig(simpleLevel(c)) + mapOf("manual" to 1, "panic" to 0, "simpleUiV1" to 1)
     try {
         if (Shade.instance == null) app.startForegroundService(Intent(app, Shade::class.java))
         if (changes.all { c[it.key] == it.value }) {

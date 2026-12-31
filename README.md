@@ -1,33 +1,27 @@
 # سِتر | Sitr Privacy
 
-تطبيق محلي لأندرويد 10 فأحدث. يخفف سطوع المحتوى بطبقة برمجية ويتيح فتحة قراءة قابلة للتحريك. نسبة القوة تخص التأثير وحده. لا يتغيّر اتجاه ضوء البكسلات كما في [عتاد سامسونج](https://www.samsung.com/us/support/answer/ANS10010349/). لا تعتمد عليه لإخفاء رمز سري أو إشعار أو نوافذ النظام. لا يقرأ الشاشة. خدمة إمكانية الوصول اختيارية ومعطلة افتراضيًا.
+تطبيق محلي لأندرويد 10 فأحدث. واجهة عربية وإنجليزية بإعدادات قليلة. الإصدار الرسمي ملف APK واحد للحزمة `com.sitr.privacy`، دون كاميرا أو إنترنت.
 
-## التشغيل السريع
-يُوزّع هذا الإصدار بملف APK واحد للحزمة com.sitr.privacy. ثبّت التحديث مباشرة فوق النسخة الأساسية. لا يستبدل تطبيق Face القديم المنفصل. اضغط الدرع مرة واحدة ثم امنح إذن الظهور، وسيبدأ التعتيم عند العودة. الضغط مجددًا يوقف الجلسة. للتحكم من لوحة النظام أضف بلاطة الخصوصية الوحيدة. اختر «الإعدادات المتقدمة» للوصول إلى بقية الخيارات. الوضع العادي يغطي المساحة التي يسمح بها النظام، بينما يترك وضع القراءة فتحة مقصودة.
+## الاستخدام
+1. **حماية الشاشة:** اضغط تفعيل الحماية ثم امنح إذن الظهور فوق التطبيقات عند أول استخدام. اضغط مجددًا للإيقاف. يخفف سطوع كامل المساحة التي يسمح بها النظام.
+2. **إخفاء الإشعارات:** يشرح التطبيق إعدادات النظام المناسبة دون إذن قراءة الإشعارات. في HyperOS: الإعدادات ← الإشعارات ومركز التحكم ← شاشة القفل أو الإشعارات العائمة. ويمكن استخدام قفل التطبيقات لإخفاء محتوى إشعاراتها.
+3. **إضافة زر إلى لوحة التحكم:** أضف بلاطة حماية الشاشة الواحدة للتشغيل والإيقاف. إذا كان النظام لا يدعم الإضافة من التطبيق فافتح تحرير لوحة التحكم. على شاومي تكون اللوحة من أعلى اليمين في بعض الإعدادات.
+4. **الإعدادات:** قوة التعتيم فقط (تُطبق في الاتجاهين). السماح بإشعار الإيقاف اختياري. تبقى حماية إعدادات سِتر الموجودة في التحديثات القديمة حتى إيقافها بعد فتح القفل.
 
-## التحديث 1.4
-- اختر «جانبي» ثم «حواف داكنة • وسط صافٍ». يضبط ذلك الاتجاه الحالي على اللون الأسود وقوة 100 وحافتين بعرض 35٪ لكل منهما بلا تعتيم أعلى وأسفل. الوسط الصافي 30٪ على الأقل. خفّض عرض الحواف لتوسيع مساحة القراءة.
-- لمراقبة تطبيقات محددة فقط، اختر أحداث النوافذ في صفحة التطبيقات ثم فعّل خدمة قواعد سِتر من إعدادات النظام بموافقتك. يتعامل التطبيق مع اسم الحزمة فقط عند تشغيل القواعد. لا يطلب محتوى النوافذ أو الإيماءات. قد يتأخر التطبيق الأول حتى الحدث التالي. لا رجوع تلقائيًا للاستطلاع عند انقطاع الخدمة. أوقف الخدمة من النظام إن لم تعد تستخدمها. يتوقف الاستطلاع عند إطفاء الشاشة.
-- القراءة الذكية والظهور التدريجي اختياريان في الطاقة. لا يشمل التدرج الطوارئ والقواعد. الإحصاءات اختيارية في التشخيص، تُجمع مدد الأسبوع من الاثنين بأسماء الحزم المحلية فقط، دون ترتيب زمني. قد تُفقد مدة الجلسة الحالية إذا أنهى النظام العملية. تعطيل الخيار يمسحها.
-- الجدول الأساسي أسبوعي. فترتا الليل والصلاة يوميتان ثابتتان، ولا تُجلب المواقيت تلقائيًا. يتقدم التشغيل اليدوي ثم الصلاة ثم الليل ثم العمل. اختصار الطوارئ المحمي ومؤقت 15 دقيقة يطلبان تحقق النظام البيومتري، وليس نوعًا محددًا من الحساسات.
-- لا توجد نسبة توفير بطارية مُقدّرة. لم يُختبر هذا التحديث على جهاز Redmi فعلي. اختبره مع قيود الطاقة الافتراضية أولاً.
+الإصدار 1.5 يعطل أوضاع الحواف والقراءة والجدولة والتشغيل التلقائي عند التحديث. تبقى قوة التعتيم والمظهر واللغة وإعداد القفل. لا يطلب صلاحية الوصول إلى الإشعارات أو إمكانية الوصول أو إحصاءات الاستخدام. لا يقرأ الشاشة أو الرسائل. لا تظهر خيارات الوجه في التطبيق الرسمي.
 
-
-## التعتيم المعزّز
-فعّل «تعتيم معزّز» من الرئيسية أو المختبر. عند نصف القوة وعلى جهاز يسمح بذلك ترتفع عتامة الطبقة من 38٪ إلى نحو 59٪. هذه عتامة النافذة وليست نسبة حماية. في المختبر اختر «سطر واحد» واسحب الفتحة إلى موضع النص أو اختر «حواف قوية» لإبقاء الوسط أوضح. يغيّر الاختيار إعدادات الاتجاه المحدد مباشرة.
-
-على Redmi Note 14 4G راجع صفحة الطاقة ومعلومات التطبيق إذا توقفت الجلسة. لا حاجة لتغيير قيود البطارية ما دام التطبيق يعمل. قد تحد [أوضاع توفير الطاقة](https://www.mi.com/global/support/faq/details/KA-529972/) من العمل في الخلفية. يراعي سِتر [حد عتامة اللمس](https://developer.android.com/about/versions/12/behavior-changes-all#untrusted-touch-events) المعلن للنظام عند توفره. يلزم اختبار فعلي على واجهة الشركة.
-
-## البدء
-1. ثبّت النسخة الأساسية com.sitr.privacy. لا تشغّل أي طبقة أخرى معها.
-2. امنح إذن الظهور فوق التطبيقات. اسمح بإشعار التحكم لتتمكن من الإيقاف السريع. في HyperOS ابحث عن «الظهور فوق التطبيقات الأخرى» في الإعدادات ثم تحقق من صلاحيات النوافذ المنبثقة للتطبيق. راجع التشغيل التلقائي وقيود البطارية إذا تعطلت الجدولة فقط.
-3. افتح مختبر التأثير وجرب اللون والقوة وشكل الفتحة. للصورة الأفقية والعمودية قيم منفصلة. اختر القراءة وفعّل الزر العائم من إعدادات الطاقة للسحب فوق التطبيقات. الضغط عليه يوقف الكل بما في ذلك الجدول.
-4. من صفحة الاختصارات اطلب إضافة البلاطة على Android 13 فأحدث أو اسحب من أعلى الشاشة وافتح تحرير واختر الخصوصية. في شاومي جرّب السحب من أعلى اليمين. يقرر المشغّل أحجام الويدجت وإمكان التثبيت.
-5. لإخفاء المعاينات استخدم إعدادات شاشة القفل والإشعارات العائمة. في [شاومي](https://www.mi.com/uk/support/article/KA-36454/) ابحث عن التطبيقات ← قفل التطبيقات ← إخفاء محتوى الإشعارات. التأجيل يدوي لمدة 15 دقيقة عبر وصول اختياري، بعد وصول التنبيه.
-6. لحماية تطبيقات محددة اختر الحزم وامنح وصول الاستخدام وفعّل القواعد. تتقدم الطوارئ على القواعد، وتتقدم القواعد على التعتيم اليدوي. عند المغادرة تعود الحالة الأساسية. قد يتأخر التبديل أو يخطئ مع تقسيم الشاشة. يوقف توفير الطاقة المراقبة والحساسات والكاميرا والزر العائم.
-7. تستخدم الجدولة الوقت المحلي وتنبيهات غير دقيقة. قد يتطلب التشغيل في الخلفية نقرة على إشعار. قد ترفض تطبيقات معينة اللمس عند وجود أي طبقة. عندها أوقف سِتر. لا يتضمن ملف الإصدار كاميرا.
+**حدود التأثير:** هذا تعتيم بصري برمجي، لا يغير اتجاه ضوء البكسلات ولا يحاكي العزل البصري الحقيقي للشاشة. لا يعتمد عليه لحماية كلمات المرور أو الإشعارات الحساسة. قد يخفي أندرويد الطبقة فوق نوافذ النظام والتطبيقات الحساسة، وقد يرفض بعض التطبيقات اللمس بوجود طبقة. القوة ليست نسبة حماية. يحترم حد عتامة اللمس الذي يعلنه النظام. يمكن إيقافه من لوحة التحكم أو إشعار الإيقاف.
 
 ## Android project
-Native Kotlin, Jetpack Compose Material 3, ViewModel, StateFlow and Preferences DataStore. Use JDK 17, SDK 37.2 and Build Tools 36.0.0. Run `./gradlew test lintCoreRelease lintFaceRelease assembleRelease`. Run `./gradlew connectedCoreDebugAndroidTest` on an isolated device. Release builds are unsigned unless SITR_STORE points to a PKCS12 keystore with alias sitr and SITR_PASSWORD is available. Never commit those values. Configure SITR_KEY_BASE64 and SITR_PASSWORD as repository secrets and set the SITR_SIGNING_READY variable to true before pushing release tags. The core flavor has no camera or face dependencies. Face bundles [ML Kit](https://developers.google.com/ml-kit/vision/face-detection/android) and CameraX for foreground-only processing.
 
-The OS can suppress overlays on sensitive screens. A software filter cannot limit viewing angles. Window opacity follows [Android touch limits](https://developer.android.com/about/versions/12/behavior-changes-all#untrusted-touch-events). The optional [notification listener](https://developer.android.com/reference/android/service/notification/NotificationListenerService) cannot prevent the first preview. Usage access is heuristic. Stop all cancels scheduled and manual sessions. Schedules are approximate. Diagnostic CPU time and PSS are process samples, not battery estimates.
+Native Kotlin and Jetpack Compose Material 3. Use JDK 21, SDK 37.2 and Build Tools 36.0.0. Run:
+
+```sh
+./gradlew test lintCoreRelease lintFaceRelease assembleDebug assembleRelease assembleCoreDebugAndroidTest --continue
+# On an isolated test device with overlay permission:
+./gradlew connectedCoreDebugAndroidTest
+```
+
+The core flavor has no camera or network permission. The face flavor remains for build compatibility but is not part of the simplified release. The release workflow publishes only the core APK. Release builds are unsigned unless `SITR_STORE` points to the configured PKCS12 keystore (alias `sitr`) and `SITR_PASSWORD` is available. Never commit secrets or change signing keys. Existing signed installations require the same signing certificate.
+
+The software overlay is constrained by [Android touch-opacity limits](https://developer.android.com/about/versions/12/behavior-changes-all#untrusted-touch-events). Actual viewing-angle control requires compatible physical display hardware. Review device/emulator results separately; Redmi Note 14 testing is not implied by CI success.

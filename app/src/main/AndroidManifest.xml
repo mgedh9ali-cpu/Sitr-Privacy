@@ -4,8 +4,6 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
-<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
 <application
     android:name=".Sitr"
@@ -24,18 +22,10 @@
 <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
 </activity>
 <activity android:name=".Quick" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="true" android:excludeFromRecents="true"/>
-<service android:name=".WindowSignals" android:label="@string/signals" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
-    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-    <meta-data android:name="android.accessibilityservice" android:resource="@xml/signals"/>
-</service>
 <service android:name=".Shade" android:exported="false" android:foregroundServiceType="specialUse">
 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User controlled visual dimming overlay and selected app privacy while the screen is in use"/>
 </service>
-<service android:name=".Inbox" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-<intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
-<receiver android:name=".Command" android:exported="false"><intent-filter>
-<action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/>
-</intent-filter></receiver>
+<receiver android:name=".Command" android:exported="false"/>
 <service android:name=".PrivacyTile" android:exported="true" android:icon="@drawable/shield" android:label="@string/t0" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
 <receiver android:name=".Mini" android:exported="false" android:label="@string/w0"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w0"/></receiver>
 <receiver android:name=".Pair" android:exported="false" android:label="@string/w1"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/w1"/></receiver>
