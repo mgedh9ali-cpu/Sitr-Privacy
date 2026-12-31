@@ -221,7 +221,9 @@ class Main : ComponentActivity() {
 
     override fun onStop() {
         authenticated = false
+        settingsOpen = false
         super.onStop()
+        Shade.instance?.refresh()
     }
 
     override fun onDestroy() {
@@ -245,7 +247,9 @@ class Main : ComponentActivity() {
     }
 
     override fun onResume() {
+        settingsOpen = true
         super.onResume()
+        Shade.instance?.refresh()
         if (startAfterGrant) {
             startAfterGrant = false
             if (allowed() && Shade.instance == null) runCommand("start")
@@ -298,11 +302,7 @@ class Main : ComponentActivity() {
                                 val controller = WindowCompat.getInsetsController(window, window.decorView)
                                 controller.isAppearanceLightStatusBars = !dark
                                 controller.isAppearanceLightNavigationBars = !dark
-                                if (c.on("lock") || page in listOf(4, 5, 9)) {
-                                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                } else {
-                                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                                }
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                             }
 
                             if (confirmImportDialog && pendingImport != null && (!c.on("lock") || authenticated)) {
@@ -583,7 +583,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             ) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val inset = 3.dp.toPx()
-                    drawArc(hue, -90f, 3.6f * (if (on) level else c.v(key("level"))), false,
+                    drawArc(hue, -90f, 3.6f * (if (on && c.on("seal")) 100 else if (on) level else c.v(key("level"))), false,
                         topLeft = androidx.compose.ui.geometry.Offset(inset,inset),
                         size = androidx.compose.ui.geometry.Size(size.width-2*inset,size.height-2*inset),
                         style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap=androidx.compose.ui.graphics.StrokeCap.Round))
@@ -597,6 +597,7 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
             }
             Text(
                 when {
+                    on && c.on("seal") -> tr("الحجب نشط", "Blocking")
                     on -> tr("التأثير نشط", "Effect active") + " · $level%"
                     level == 0 -> tr("انتظار • بلا تأثير", "Standby • No effect")
                     else -> tr("متوقف", "Off")
@@ -605,9 +606,20 @@ fun Main.Home(c: Config, level: Int, vm: Hub, revision: Int) {
                 color = hue
             )
             Text(toggleDesc, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(18.dp))
-            Slide(tr("شدة الخصوصية", "Privacy strength"), c.v(key("level")).coerceAtLeast(1), 1..100) {
-                set(key("level"), it)
+            Spacer(Modifier.height(8.dp))
+            Toggle(tr("حجب فعلي", "Solid block"), c.on("seal")) { set("seal", if (it) 1 else 0) }
+            if (c.on("seal")) {
+                Note(
+                    tr(
+                        "غطاء معتم يوقف النظر واللمس على المنطقة المغطاة. وضع القراءة يُبقي فتحة حقيقية. يختفي الحجب داخل سِتر ويعود عند المغادرة. الإيقاف من الزر العائم أو الإشعار.",
+                        "An opaque cover blocks sight and touch. Reading mode keeps a real opening. The cover hides while Sitr is open and returns when you leave. Stop from the floating button or the notification."
+                    )
+                )
+            } else {
+                Spacer(Modifier.height(10.dp))
+                Slide(tr("شدة الخصوصية", "Privacy strength"), c.v(key("level")).coerceAtLeast(1), 1..100) {
+                    set(key("level"), it)
+                }
             }
             if (!allowed()) Note(tr("اضغط الدرع واسمح بالظهور فوق التطبيقات. يبدأ التعتيم تلقائيًا عند العودة.",
                 "Tap the shield and allow display over other apps. Dimming starts when you return."))
@@ -635,7 +647,7 @@ fun Main.Advanced(c: Config, vm: Hub) {
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
             Icon(painterResource(R.drawable.shield), null, Modifier.size(22.dp))
-            Text(tr("طوارئ • أقصى تعتيم", "Emergency • Maximum dimming"), Modifier.padding(horizontal = 8.dp))
+            Text(tr("طوارئ • حجب كامل", "Emergency • Full block"), Modifier.padding(horizontal = 8.dp))
         }
     }
 

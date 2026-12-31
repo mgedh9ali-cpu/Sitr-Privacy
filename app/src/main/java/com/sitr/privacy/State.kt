@@ -96,7 +96,7 @@ val rules = buildMap<String, IntRange> {
             )
         }
     }
-    for (k in listOf("save", "light", "float", "resume", "boot", "dynamic", "buzz")) put(k, 0..1)
+    for (k in listOf("save", "light", "float", "resume", "boot", "dynamic", "buzz", "seal")) put(k, 0..1)
     for (id in listOf("work", "night", "prayer")) {
         put(id + "Level", 1..100)
         put(id + "Mode", 0..3)
@@ -172,6 +172,7 @@ val config = MutableStateFlow<Config>(emptyMap())
 val untilMs = MutableStateFlow(0L)
 val status = MutableStateFlow(-1)
 val error = MutableStateFlow("")
+var settingsOpen = false
 
 fun report(t: Throwable) {
     error.value = t.javaClass.simpleName

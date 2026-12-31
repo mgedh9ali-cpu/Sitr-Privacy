@@ -118,6 +118,8 @@ class RulesTest {
         assertNull(range("p6.level"))
         assertFalse(0 in range("width")!!)
         assertTrue(5 in range("width")!!)
+        assertEquals(0..1, range("seal"))
+        assertEquals(1, mapOf("seal" to 1, "manual" to 1).exported()["seal"])
         assertTrue(1440 in range("duration")!!)
     }
 

@@ -63,8 +63,8 @@ fun Main.Applications(c: Config, revision: Int) {
     Overlay()
     Note(
         tr(
-            "وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 2.5 ثانية أثناء نشاط الشاشة. قد يتأخر أو يخطئ مع النوافذ المتعددة. لا نحفظ تسلسل الاستخدام. إحصائيات المدة اختيارية.",
-            "Usage access estimates the foreground app every 2.5 seconds with screen on. Switching may lag or be inaccurate in split screen. Optional statistics only store durations."
+            "وصول الاستخدام يتيح تقدير التطبيق الأمامي كل 8 ثوانٍ أثناء نشاط الشاشة. أحداث النوافذ أسرع وأقل استهلاكاً. قد يتأخر التبديل أو يخطئ مع النوافذ المتعددة. لا نحفظ تسلسل الاستخدام.",
+            "Usage access estimates the foreground app every 8 seconds while the screen is on. Window events are faster and lighter. Switching may lag or be inaccurate in split screen. Usage order is not stored."
         )
     )
     val connected by WindowSignals.connected.collectAsState()
@@ -366,8 +366,8 @@ fun Main.Preferences(c: Config) {
     Toggle(tr("توفير الطاقة", "Power saver"), c.on("save")) { flip("save", it) }
     Note(
         tr(
-            "يوقف تتبّع التطبيقات وحساس الضوء والزر العائم والكاميرا. إذا توقف الرصد وحده فأعد تشغيله يدوياً. يتبع توفير النظام أيضاً.",
-            "Disables app polling, light sensor, floating control and camera. Restart stopped monitoring manually. System power saver also applies."
+            "يوقف الاستطلاع وحساس الضوء والكاميرا والزر العائم الاختياري. الحجب الفعلي يبقى غطاءً ثابتاً مع زر إيقاف. يتبع توفير النظام أيضاً.",
+            "Stops polling, the light sensor, the camera and the optional floating button. Solid block stays a static cover with its stop button. System power saver also applies."
         )
     )
     Toggle(tr("ظهور تدريجي • 0.8 ثانية", "Fade in • 0.8 s"), c.on("fade")) { flip("fade", it) }

@@ -22,6 +22,16 @@ fun strength(level: Int, limit: Float, boost: Boolean = false): Float {
     else x * limit.coerceIn(0f, .76f)
 }
 
+internal fun coverColor(c: Config): Int {
+    val tint = c.v("color")
+    val heat = if (c.v("mode") == 3) maxOf(c.v("warm"), 50) else c.v("warm")
+    return Color.rgb(
+        (Color.red(tint) + heat).coerceAtMost(255),
+        (Color.green(tint) + heat / 3).coerceAtMost(255),
+        Color.blue(tint)
+    )
+}
+
 class Filter(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cutoutPath = Path()
@@ -43,15 +53,7 @@ class Filter(context: Context) : View(context) {
             }
         }
 
-    private fun resolveColor(c: Config): Int {
-        val tint = c.v("color")
-        val heat = if (c.v("mode") == 3) maxOf(c.v("warm"), 50) else c.v("warm")
-        return Color.rgb(
-            (Color.red(tint) + heat).coerceAtMost(255),
-            (Color.green(tint) + heat / 3).coerceAtMost(255),
-            Color.blue(tint)
-        )
-    }
+    private fun resolveColor(c: Config) = coverColor(c)
 
     private fun ensureEdgeShaders(c: Config, w: Int, h: Int) {
         if (shaderWidth == w && shaderHeight == h && shaderStyle == c.edgeSignature()) return

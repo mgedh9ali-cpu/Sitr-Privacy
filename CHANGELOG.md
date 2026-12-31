@@ -1,3 +1,8 @@
+# 1.5.0 (6)
+
+- Solid block covers sight and touch with opaque windows. Reading and edge modes leave a real opening with no window in the gap. Emergency is a full blackout. The cover steps aside while Sitr is open.
+- Usage polling is 8 seconds, the light sensor waits 3 seconds, and window events are debounced and ignore Sitr itself. Screenshots of Sitr are blocked.
+
 # 1.4.0 (5)
 
 - Ship one core APK with a single launcher task and one privacy tile. The shield starts dimming on return from the permission grant. Advanced tools are grouped separately.

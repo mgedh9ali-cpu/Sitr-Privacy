@@ -46,7 +46,9 @@ class Shade : Service(), SensorEventListener {
     private val wm by lazy { getSystemService(WindowManager::class.java) }
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
-    private val shade by lazy { Filter(this) }
+    private val shade by lazy {
+        Filter(this).apply { setLayerType(LAYER_TYPE_HARDWARE, null) }
+    }
 
     private val handle by lazy { createHandle() }
 
@@ -115,6 +117,82 @@ class Shade : Service(), SensorEventListener {
         }
 
     private var boundsDirty = true
+    private val plates = List(4) {
+        View(this).apply {
+            isClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+    }
+    private val plateParams = List(4) { plateLayout() }
+    private var shownBands: List<Band> = emptyList()
+    private var shownColor = Int.MIN_VALUE
+
+    private fun plateLayout() = LP(
+        1,
+        1,
+        LP.TYPE_APPLICATION_OVERLAY,
+        LP.FLAG_NOT_FOCUSABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_SECURE,
+        PixelFormat.OPAQUE
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        windowAnimations = 0
+        alpha = 1f
+        layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+            LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else {
+            LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        if (Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
+    }
+
+    private fun addPlate(view: View, params: LP) {
+        try {
+            wm.addView(view, params)
+        } catch (first: RuntimeException) {
+            if ((params.flags and LP.FLAG_SECURE) == 0) throw first
+            params.flags = params.flags and LP.FLAG_SECURE.inv()
+            wm.addView(view, params)
+        }
+    }
+
+    private var liftHandle = false
+
+    private fun syncPlates(bands: List<Band>, color: Int) {
+        val next = bands.take(plates.size)
+        val colorChanged = shownColor != color
+        val moved = shownBands != next || colorChanged
+        shownBands = next
+        shownColor = color
+        for (i in plates.indices) {
+            val view = plates[i]
+            val band = next.getOrNull(i)
+            if (band == null) {
+                if (view.parent != null) runCatching { wm.removeViewImmediate(view) }.onFailure(::report)
+                continue
+            }
+            if (colorChanged || view.background == null) view.setBackgroundColor(color)
+            val params = plateParams[i]
+            val geometry = params.x != band.x || params.y != band.y || params.width != band.w || params.height != band.h
+            params.x = band.x
+            params.y = band.y
+            params.width = band.w
+            params.height = band.h
+            if (view.parent == null) {
+                addPlate(view, params)
+                liftHandle = true
+            } else if (moved || geometry) {
+                liftHandle = true
+                runCatching { wm.updateViewLayout(view, params) }.onFailure(::report)
+            }
+        }
+    }
+
+    private fun clearPlates() {
+        if (shownBands.isEmpty() && plates.all { it.parent == null }) return
+        shownBands = emptyList()
+        shownColor = Int.MIN_VALUE
+        for (view in plates) if (view.parent != null) runCatching { wm.removeViewImmediate(view) }.onFailure(::report)
+    }
     private val visualUpdate = Runnable { refresh() }
 
     fun refreshVisual() {
@@ -166,7 +244,7 @@ class Shade : Service(), SensorEventListener {
     private var signalPackage: String? = null
 
     fun windowChanged(name: String) {
-        if (!acceptSignals || signalPackage == name) return
+        if (name == packageName || !acceptSignals || signalPackage == name) return
         signalPackage = name
         refresh()
     }
@@ -280,7 +358,7 @@ class Shade : Service(), SensorEventListener {
     private fun query(): String? {
         val elapsed = SystemClock.elapsedRealtime()
         if (lastEventTime != 0L && elapsed < nextQuery) return foreground
-        nextQuery = elapsed + 2500L
+        nextQuery = elapsed + 8_000L
         val usm = getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
         val windowStart = if (lastEventTime == 0L) now - 600_000L else (lastEventTime - 1500L).coerceAtLeast(0L)
@@ -343,11 +421,11 @@ class Shade : Service(), SensorEventListener {
                 signalPackage?.let { c["pkg:$it"] }
             }
             val light = awake && manual && !custom && specific == null && (c.on("light") || c.on("smart")) &&
-                !saving && !c.on("panic") && sensors.getDefaultSensor(Sensor.TYPE_LIGHT) != null
+                !saving && !c.on("panic") && !c.on("seal") && sensors.getDefaultSensor(Sensor.TYPE_LIGHT) != null
             if (light != watching) {
                 if (light) {
                     sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
-                        sensors.registerListener(this, it, 1_000_000)
+                        sensors.registerListener(this, it, 3_000_000)
                     }
                 } else {
                     sensors.unregisterListener(this)
@@ -367,58 +445,25 @@ class Shade : Service(), SensorEventListener {
             }
             if (c.on("stats")) weekly.update(level > 0, if (specific != null) signalPackage ?: foreground else null)
             if (level > 0) {
-                shade.style = when {
+                val paint = when {
                     c.on("panic") -> mapOf("color" to 0, "mode" to 0)
                     custom && specific == null -> c + ("mode" to c.v(slot + "Mode"))
                     else -> c
                 }
-                val alpha = strength(level, cap(), c.on("boost") || c.on("panic"))
-                val resize = boundsDirty || shade.parent == null
-                if (resize && Build.VERSION.SDK_INT >= 30) {
-                    val bounds = wm.maximumWindowMetrics.bounds
-                    lp.width = bounds.width()
-                    lp.height = bounds.height()
-                    boundsDirty = false
-                }
-                val old = lp.alpha
-                lp.alpha = alpha
-                if (shade.parent == null) {
-                    val animate = c.on("fade") && !saving && !c.on("panic") && specific == null
-                    shade.alpha = if (animate) 0f else 1f
-                    wm.addView(shade, lp)
-                    if (animate) shade.animate().alpha(1f).setDuration(800)
-                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-                }
-                else if (old != alpha || (resize && Build.VERSION.SDK_INT >= 30)) wm.updateViewLayout(shade, lp)
-
-                if (shade.alpha < 1f && (c.on("panic") || saving || specific != null || !c.on("fade"))) {
-                    shade.animate().cancel()
-                    shade.alpha = 1f
-                }
-                if (c.on("float") && !saving) {
-                    val prevAlpha = fp.alpha
-                    val prevWidth = fp.width
-                    val sizePx = (resources.displayMetrics.density * c.v("size")).toInt().coerceAtLeast(1)
-                    fp.width = sizePx
-                    fp.height = sizePx
-                    fp.alpha = c.v("opacity") / 100f
-                    if (!handlePlaced) {
-                        val margin = (resources.displayMetrics.density * 16f).toInt()
-                        fp.x = (screenWidth() - sizePx - margin).coerceAtLeast(0)
-                        fp.y = (screenHeight() * 0.65f).toInt().coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
-                        handlePlaced = true
-                    } else {
-                        fp.x = fp.x.coerceIn(0, (screenWidth() - sizePx).coerceAtLeast(0))
-                        fp.y = fp.y.coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
-                    }
-                    if (handle.parent == null) wm.addView(handle, fp)
-                    else if (prevWidth != sizePx || fp.alpha != prevAlpha) wm.updateViewLayout(handle, fp)
+                val solid = c.on("panic") || c.on("seal")
+                if (solid && !settingsOpen) {
+                    detach(shade)
+                    val (coverW, coverH) = coverSize()
+                    syncPlates(coverBands(coverW, coverH, paint), coverColor(paint))
                 } else {
-                    detach(handle)
+                    clearPlates()
+                    if (solid) detach(shade) else showDim(paint, level, c, saving, specific)
                 }
+                if (((c.on("float") && !saving) || solid) && !settingsOpen) showHandle(c) else detach(handle)
             } else {
                 detach(handle)
                 detach(shade)
+                clearPlates()
             }
 
             val remMin = currentRemainingMinutes()
@@ -441,6 +486,71 @@ class Shade : Service(), SensorEventListener {
         }
     }
 
+    private fun coverSize(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bounds = wm.maximumWindowMetrics.bounds
+            return bounds.width() to bounds.height()
+        }
+        return screenWidth() to screenHeight()
+    }
+
+    private fun showDim(paint: Config, level: Int, c: Config, saving: Boolean, specific: Int?) {
+        shade.style = paint
+        val alpha = strength(level, cap(), c.on("boost"))
+        val resize = boundsDirty || shade.parent == null
+        if (resize && Build.VERSION.SDK_INT >= 30) {
+            val bounds = wm.maximumWindowMetrics.bounds
+            lp.width = bounds.width()
+            lp.height = bounds.height()
+            boundsDirty = false
+        }
+        val old = lp.alpha
+        lp.alpha = alpha
+        if (shade.parent == null) {
+            val animate = c.on("fade") && !saving && specific == null
+            shade.alpha = if (animate) 0f else 1f
+            wm.addView(shade, lp)
+            if (animate) shade.animate().alpha(1f).setDuration(800)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        } else if (old != alpha || (resize && Build.VERSION.SDK_INT >= 30)) {
+            wm.updateViewLayout(shade, lp)
+        }
+        if (shade.alpha < 1f && (saving || specific != null || !c.on("fade"))) {
+            shade.animate().cancel()
+            shade.alpha = 1f
+        }
+    }
+
+    private fun showHandle(c: Config) {
+        val prevAlpha = fp.alpha
+        val prevWidth = fp.width
+        val sizePx = (resources.displayMetrics.density * c.v("size")).toInt().coerceAtLeast(1)
+        fp.width = sizePx
+        fp.height = sizePx
+        fp.alpha = c.v("opacity") / 100f
+        if (!handlePlaced) {
+            val margin = (resources.displayMetrics.density * 16f).toInt()
+            fp.x = (screenWidth() - sizePx - margin).coerceAtLeast(0)
+            fp.y = (screenHeight() * 0.65f).toInt().coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
+            handlePlaced = true
+        } else {
+            fp.x = fp.x.coerceIn(0, (screenWidth() - sizePx).coerceAtLeast(0))
+            fp.y = fp.y.coerceIn(0, (screenHeight() - sizePx).coerceAtLeast(0))
+        }
+        if (handle.parent == null) {
+            wm.addView(handle, fp)
+            liftHandle = false
+        } else if (liftHandle) {
+            liftHandle = false
+            runCatching {
+                wm.removeViewImmediate(handle)
+                wm.addView(handle, fp)
+            }.onFailure(::report)
+        } else if (prevWidth != sizePx || fp.alpha != prevAlpha) {
+            wm.updateViewLayout(handle, fp)
+        }
+    }
+
     private fun detach(v: View) {
         if (v === shade && v.parent != null) {
             v.removeCallbacks(visualUpdate)
@@ -458,6 +568,7 @@ class Shade : Service(), SensorEventListener {
         signalPackage = null
         detach(handle)
         detach(shade)
+        clearPlates()
         status.value = -1
         sync()
         stopSelf()
@@ -472,6 +583,7 @@ class Shade : Service(), SensorEventListener {
         getSystemService(AppOpsManager::class.java).stopWatchingMode(permission)
         detach(handle)
         detach(shade)
+        clearPlates()
         status.value = -1
         sync()
         super.onDestroy()
@@ -479,8 +591,11 @@ class Shade : Service(), SensorEventListener {
 
     private fun notice(level: Int): Notification {
         val remMin = currentRemainingMinutes()
-        val baseTitle = if (level > 0) tr("سِتر • قوة التأثير $level%", "Sitr • Effect $level%")
-        else tr("سِتر • انتظار", "Sitr • Standby")
+        val baseTitle = when {
+            level <= 0 -> tr("سِتر • انتظار", "Sitr • Standby")
+            config.value.on("panic") || config.value.on("seal") -> tr("سِتر • حجب", "Sitr • Blocking")
+            else -> tr("سِتر • قوة التأثير $level%", "Sitr • Effect $level%")
+        }
         val title = if (remMin > 0L) "$baseTitle · ${remMin}m" else baseTitle
         return Notification.Builder(this, "control")
             .setSmallIcon(R.drawable.shield)
